@@ -1,0 +1,596 @@
+{
+  "_about": "Structured Jyotish rules KB (v1). Conditions are matched against a fact sheet by retrieve.py (fact-triggered retrieval; no embeddings needed). Effects authored in own words, cited to classical sources (facts/rules are not copyrightable). Multiple conditions in a rule are ANDed. 'chart' defaults to 'd1'.",
+  "rules": [
+    {
+      "id": "kuja-dosha-present",
+      "conditions": [{"type": "mangal_dosha", "present": true}],
+      "domain": ["marriage"],
+      "effect": "Chevvai/Mangal (Kuja) dosha is present: Mars afflicts marriage houses, giving passion, friction or dominance in married life; classically matched with a partner who also carries (or cancels) the dosha.",
+      "source": "BPHS; Phaladeepika ch.7",
+      "tradition": "Parashari",
+      "weight": 0.8
+    },
+    {
+      "id": "kuja-dosha-cancelled",
+      "conditions": [{"type": "mangal_dosha", "present": true, "effective": false}],
+      "domain": ["marriage"],
+      "effect": "Though Mangal dosha is technically present, parihara (cancellation) applies — e.g. Mars in own/exalted sign or as Lagna lord — so it is effectively neutralised and should not weigh heavily against the match.",
+      "source": "Phaladeepika; classical parihara rules",
+      "tradition": "Parashari",
+      "weight": 0.75
+    },
+    {
+      "id": "seventh-lord-in-12th",
+      "conditions": [{"type": "lord_in_house", "house": 7, "in_house": 12}],
+      "domain": ["marriage", "settlement"],
+      "effect": "7th lord in the 12th: spouse often from a distant place or different region, a private/low-key marriage, expenses or foreign settlement linked to the partnership.",
+      "source": "BPHS (bhavas from bhavas); Uttara Kalamrita",
+      "tradition": "Parashari",
+      "weight": 0.7
+    },
+    {
+      "id": "venus-in-12th",
+      "conditions": [{"type": "planet_in_house", "planet": "Venus", "house": 12}],
+      "domain": ["marriage"],
+      "effect": "Venus in the 12th (its house of exaltation of pleasures): deep but private romantic nature, love of comfort/beauty, inclination to foreign or spiritual love; for men it colours the wife/marriage sphere.",
+      "source": "Saravali; Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "venus-vargottama",
+      "conditions": [{"type": "vargottama", "planet": "Venus"}],
+      "domain": ["marriage", "career"],
+      "effect": "Venus vargottama (same sign in D1 and D9): the significator of love, spouse and refined talent is notably strengthened and stable — a genuinely good marriage/relationship indicator and a portable creative gift.",
+      "source": "BPHS (vargottama strength)",
+      "tradition": "Parashari",
+      "weight": 0.7
+    },
+    {
+      "id": "rahu-in-5th",
+      "conditions": [{"type": "planet_in_house", "planet": "Rahu", "house": 5}],
+      "domain": ["children"],
+      "effect": "Rahu in the 5th: anxiety about and/or delay in children, and children through unconventional means (assisted conception or adoption) is supported. Strong attachment once children arrive.",
+      "source": "BPHS; Phaladeepika ch.9",
+      "tradition": "Parashari",
+      "weight": 0.75
+    },
+    {
+      "id": "ketu-in-5th",
+      "conditions": [{"type": "planet_in_house", "planet": "Ketu", "house": 5}],
+      "domain": ["children"],
+      "effect": "Ketu in the 5th: detachment or karmic themes around progeny; a classic pointer toward adoption or a spiritually-held view of children.",
+      "source": "Uttara Kalamrita; classical",
+      "tradition": "Parashari",
+      "weight": 0.65
+    },
+    {
+      "id": "fifth-lord-in-dusthana",
+      "conditions": [{"type": "lord_in_house", "house": 5, "in_house": [6, 8, 12]}],
+      "domain": ["children"],
+      "effect": "5th lord in a dusthana (6/8/12): obstacles, delay or effort around children and creative fruit; often needs patience or medical support.",
+      "source": "BPHS; Jataka Parijata",
+      "tradition": "Parashari",
+      "weight": 0.7
+    },
+    {
+      "id": "jupiter-debilitated-d7",
+      "conditions": [{"type": "dignity", "planet": "Jupiter", "dignity": "debilitated", "chart": "d7"}],
+      "domain": ["children"],
+      "effect": "Jupiter (putra-karaka) debilitated in the Saptamsa (D7): a caution for progeny — delay, effort or anxiety around childbirth; not denial, but the children-significator is weak in the progeny chart.",
+      "source": "Saptamsa analysis (BPHS varga chapter)",
+      "tradition": "Parashari",
+      "weight": 0.7
+    },
+    {
+      "id": "jupiter-strong-d7",
+      "conditions": [{"type": "dignity", "planet": "Jupiter", "dignity": "own sign", "chart": "d7"}],
+      "domain": ["children"],
+      "effect": "Jupiter (putra-karaka) in own sign in the Saptamsa (D7): supportive for children/progeny; a favourable progeny indicator from this side of the couple.",
+      "source": "Saptamsa analysis (BPHS varga chapter)",
+      "tradition": "Parashari",
+      "weight": 0.65
+    },
+    {
+      "id": "moon-own-lagna",
+      "conditions": [{"type": "dignity", "planet": "Moon", "dignity": "own sign"},
+                     {"type": "planet_in_house", "planet": "Moon", "house": 1}],
+      "domain": ["temperament"],
+      "effect": "Moon in own sign in the 1st: a strong, emotionally stable, nurturing and home-rooted nature; deep attachment to family and native place.",
+      "source": "Phaladeepika; Saravali",
+      "tradition": "Parashari",
+      "weight": 0.7
+    },
+    {
+      "id": "moon-in-12th",
+      "conditions": [{"type": "planet_in_house", "planet": "Moon", "house": 12}],
+      "domain": ["temperament", "settlement"],
+      "effect": "Moon in the 12th: an introspective, private emotional life; comfort found in solitude, foreign lands or spiritual pursuits; a classic indicator of living away from birthplace.",
+      "source": "Phaladeepika; BPHS",
+      "tradition": "Parashari",
+      "weight": 0.65
+    },
+    {
+      "id": "sun-in-lagna",
+      "conditions": [{"type": "planet_in_house", "planet": "Sun", "house": 1}],
+      "domain": ["temperament"],
+      "effect": "Sun in the 1st: strong will, confidence and leadership, robust vitality, but a proud ego that needs respect.",
+      "source": "Phaladeepika ch.2",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "mars-in-lagna",
+      "conditions": [{"type": "planet_in_house", "planet": "Mars", "house": 1}],
+      "domain": ["temperament"],
+      "effect": "Mars in the 1st: bold, energetic, competitive and courageous, with a sharp temper to manage.",
+      "source": "Saravali",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "ruchaka-yoga",
+      "conditions": [{"type": "yoga", "name": "Ruchaka"}],
+      "domain": ["temperament", "career"],
+      "effect": "Ruchaka Mahapurusha yoga: a commanding, courageous, disciplined 'great person' — leadership, physical/mental strength and drive.",
+      "source": "BPHS (Pancha Mahapurusha yogas)",
+      "tradition": "Parashari",
+      "weight": 0.7
+    },
+    {
+      "id": "gajakesari-yoga",
+      "conditions": [{"type": "yoga", "name": "Gajakesari"}],
+      "domain": ["temperament", "career"],
+      "effect": "Gajakesari yoga: intelligence, virtue, lasting reputation and the respect of others.",
+      "source": "BPHS; Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "budha-aditya-yoga",
+      "conditions": [{"type": "yoga", "name": "Budha-Aditya"}],
+      "domain": ["temperament", "career"],
+      "effect": "Budha-Aditya yoga: sharp intellect and communication ability (temper the reading if Mercury is combust — brilliance turns inward).",
+      "source": "Classical",
+      "tradition": "Parashari",
+      "weight": 0.55
+    },
+    {
+      "id": "jupiter-in-10th",
+      "conditions": [{"type": "planet_in_house", "planet": "Jupiter", "house": 10}],
+      "domain": ["career"],
+      "effect": "Jupiter in the 10th (kendra): an honoured, ethical career — teaching, advisory, law or leadership — and a respected public standing.",
+      "source": "Phaladeepika; BPHS",
+      "tradition": "Parashari",
+      "weight": 0.65
+    },
+    {
+      "id": "jupiter-in-4th",
+      "conditions": [{"type": "planet_in_house", "planet": "Jupiter", "house": 4}],
+      "domain": ["temperament", "settlement"],
+      "effect": "Jupiter in the 4th (kendra): a blessed, values-rich home; happiness, education and contentment rooted in home and homeland.",
+      "source": "Saravali; Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "mars-in-6th",
+      "conditions": [{"type": "planet_in_house", "planet": "Mars", "house": 6}],
+      "domain": ["career", "temperament"],
+      "effect": "Mars in the 6th (upachaya): excellent at defeating rivals and obstacles, tireless in service/competition; a hard-working, resilient streak.",
+      "source": "Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "saturn-own-in-3rd",
+      "conditions": [{"type": "planet_in_house", "planet": "Saturn", "house": 3},
+                     {"type": "dignity", "planet": "Saturn", "dignity": "own sign"}],
+      "domain": ["temperament"],
+      "effect": "Saturn in own sign in the 3rd: disciplined, patient effort and steady courage; self-made through sustained work.",
+      "source": "BPHS; Saravali",
+      "tradition": "Parashari",
+      "weight": 0.55
+    },
+    {
+      "id": "saturn-own-in-8th",
+      "conditions": [{"type": "planet_in_house", "planet": "Saturn", "house": 8},
+                     {"type": "dignity", "planet": "Saturn", "dignity": "own sign"}],
+      "domain": ["temperament"],
+      "effect": "Saturn in own sign in the 8th: resilience, endurance and depth; a serious, mature disposition often forged by early responsibility, with interest in hidden/deep subjects and good longevity.",
+      "source": "Jataka Parijata; BPHS",
+      "tradition": "Parashari",
+      "weight": 0.55
+    },
+    {
+      "id": "twelfth-lord-in-12th",
+      "conditions": [{"type": "lord_in_house", "house": 12, "in_house": 12}],
+      "domain": ["settlement"],
+      "effect": "12th lord in the 12th (own house): a strong 12th — pronounced themes of foreign lands, residence away from birthplace, spirituality and expenditure.",
+      "source": "BPHS (bhavas from bhavas)",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "rahu-in-2nd",
+      "conditions": [{"type": "planet_in_house", "planet": "Rahu", "house": 2}],
+      "domain": ["temperament", "settlement"],
+      "effect": "Rahu in the 2nd: fluctuating or foreign-linked wealth, unconventional family values or speech, and a strong early-forming ambition.",
+      "source": "Saravali",
+      "tradition": "Parashari",
+      "weight": 0.55
+    },
+    {
+      "id": "d4-jupiter-in-4th",
+      "conditions": [{"type": "planet_in_house", "planet": "Jupiter", "house": 4, "chart": "d4"}],
+      "domain": ["settlement"],
+      "effect": "Jupiter in the 4th of the Chaturthamsa (D4 = home/property): a blessed, stable home base — supports putting down roots and owning property.",
+      "source": "Chaturthamsa analysis (BPHS varga chapter)",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "d10-venus-exalted",
+      "conditions": [{"type": "dignity", "planet": "Venus", "dignity": "exalted", "chart": "d10"}],
+      "domain": ["career"],
+      "effect": "Venus exalted in the Dasamsa (D10 = career): a strong, respected career, especially in Venusian fields — arts, design, finance, teaching, counselling or care professions.",
+      "source": "Dasamsa analysis (BPHS varga chapter)",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+
+    {
+      "id": "saturn-in-3rd",
+      "conditions": [{"type": "planet_in_house", "planet": "Saturn", "house": 3}],
+      "domain": ["siblings"],
+      "effect": "Saturn in the 3rd: tends to fewer siblings or a notable age gap; a serious, dutiful, sometimes distant bond with co-borns — stable but not casual (especially strong if Saturn is dignified).",
+      "source": "BPHS; Phaladeepika ch.6",
+      "tradition": "Parashari",
+      "weight": 0.65
+    },
+    {
+      "id": "mars-in-3rd",
+      "conditions": [{"type": "planet_in_house", "planet": "Mars", "house": 3}],
+      "domain": ["siblings"],
+      "effect": "Mars in the 3rd (its own directional strength): great courage and a strong, capable or competitive younger sibling; a spirited co-born bond.",
+      "source": "Saravali; Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "jupiter-venus-in-3rd",
+      "conditions": [{"type": "planet_in_house", "planet": "Jupiter", "house": 3}],
+      "domain": ["siblings"],
+      "effect": "A benefic (Jupiter) in the 3rd: warm, supportive and well-off siblings; a harmonious co-born relationship.",
+      "source": "Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.55
+    },
+    {
+      "id": "third-lord-in-dusthana",
+      "conditions": [{"type": "lord_in_house", "house": 3, "in_house": [6, 8, 12]}],
+      "domain": ["siblings"],
+      "effect": "3rd lord in a dusthana (6/8/12): distance, friction or effort with younger siblings; the bond needs work or a sibling is preoccupied with service/struggle.",
+      "source": "BPHS (bhavas from bhavas)",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "ketu-in-11th",
+      "conditions": [{"type": "planet_in_house", "planet": "Ketu", "house": 11}],
+      "domain": ["siblings"],
+      "effect": "Ketu in the 11th (elder siblings): detachment or karmic distance from an elder sibling — a bond that feels loose, distant, or spiritually held rather than close.",
+      "source": "Uttara Kalamrita; classical",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "saturn-in-3rd-d3",
+      "conditions": [{"type": "planet_in_house", "planet": "Saturn", "house": 3, "chart": "d3"}],
+      "domain": ["siblings"],
+      "effect": "Saturn in the 3rd of the Drekkana (D3, the sibling chart): confirms restriction, distance or an age gap with co-borns at the deeper level.",
+      "source": "Drekkana analysis (BPHS varga chapter)",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "moon-own-mother",
+      "conditions": [{"type": "dignity", "planet": "Moon", "dignity": "own sign"}],
+      "domain": ["parents"],
+      "effect": "Moon (mother-karaka) in its own sign: a strong, healthy, close and nurturing bond with the mother — often the emotional anchor of the life.",
+      "source": "Phaladeepika; BPHS",
+      "tradition": "Parashari",
+      "weight": 0.7
+    },
+    {
+      "id": "jupiter-in-4th-mother",
+      "conditions": [{"type": "planet_in_house", "planet": "Jupiter", "house": 4}],
+      "domain": ["parents"],
+      "effect": "Jupiter (benefic) in the 4th (mother/home): a wise, nurturing, values-giving mother and a happy, blessed home.",
+      "source": "Saravali; Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.65
+    },
+    {
+      "id": "moon-in-12th-mother",
+      "conditions": [{"type": "planet_in_house", "planet": "Moon", "house": 12}],
+      "domain": ["parents"],
+      "effect": "Moon (mother-karaka) in the 12th: physical distance from or a reserved/private bond with the mother; a possibly sacrificing or spiritually-inclined mother.",
+      "source": "Phaladeepika; BPHS",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "fourth-lord-in-dusthana",
+      "conditions": [{"type": "lord_in_house", "house": 4, "in_house": [6, 8, 12]}],
+      "domain": ["parents"],
+      "effect": "4th lord in a dusthana (6/8/12): effort, distance or challenge in the mother relationship or in domestic happiness.",
+      "source": "BPHS (bhavas from bhavas)",
+      "tradition": "Parashari",
+      "weight": 0.55
+    },
+    {
+      "id": "sun-in-lagna-father",
+      "conditions": [{"type": "planet_in_house", "planet": "Sun", "house": 1}],
+      "domain": ["parents"],
+      "effect": "Sun (father-karaka) in the 1st: a strong, authoritative, formative father who shaped the native's identity — sometimes with an ego/authority dynamic between them.",
+      "source": "Phaladeepika ch.2",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "sun-in-dusthana-father",
+      "conditions": [{"type": "planet_in_house", "planet": "Sun", "house": [6, 8, 12]}],
+      "domain": ["parents"],
+      "effect": "Sun (father-karaka) in a dusthana (6/8/12): some strain, distance, ego friction or health concern in the father relationship, or a father whose life carried struggles.",
+      "source": "Saravali; classical",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "ninth-lord-in-12th-father",
+      "conditions": [{"type": "lord_in_house", "house": 9, "in_house": 12}],
+      "domain": ["parents"],
+      "effect": "9th lord (father) in the 12th: separation or distance from the father in adult life, or a father drawn to foreign/spiritual paths.",
+      "source": "BPHS (bhavas from bhavas)",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "ninth-lord-in-kendra-father",
+      "conditions": [{"type": "lord_in_house", "house": 9, "in_house": [1, 4, 7, 10]}],
+      "domain": ["parents"],
+      "effect": "9th lord (father) in a kendra: a favourable, principled father and good fortune flowing through him.",
+      "source": "BPHS; Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+
+    {
+      "id": "tenth-lord-in-kendra",
+      "conditions": [{"type": "lord_in_house", "house": 10, "in_house": [1, 4, 7, 10]}],
+      "domain": ["career"],
+      "effect": "10th lord in a kendra: a strong, stable, well-directed career and steady professional standing.",
+      "source": "BPHS; Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "sun-in-10th",
+      "conditions": [{"type": "planet_in_house", "planet": "Sun", "house": 10}],
+      "domain": ["career"],
+      "effect": "Sun in the 10th: strong drive for authority, leadership and recognition — government, management or a commanding public role.",
+      "source": "Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.55
+    },
+    {
+      "id": "rahu-in-10th-d10",
+      "conditions": [{"type": "planet_in_house", "planet": "Rahu", "house": 10, "chart": "d10"}],
+      "domain": ["career"],
+      "effect": "Rahu in the 10th of the Dasamsa (D10 = career): strong worldly ambition and rise, often via foreign, technological or image-driven work.",
+      "source": "Dasamsa analysis (BPHS varga chapter)",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "saturn-strong-d10",
+      "conditions": [{"type": "dignity", "planet": "Saturn", "dignity": "own sign", "chart": "d10"}],
+      "domain": ["career"],
+      "effect": "Saturn dignified in the Dasamsa: authority and status earned through discipline and persistence — a slow, durable rise.",
+      "source": "Dasamsa analysis (BPHS varga chapter)",
+      "tradition": "Parashari",
+      "weight": 0.55
+    },
+    {
+      "id": "saturn-exalted-d9",
+      "conditions": [{"type": "dignity", "planet": "Saturn", "dignity": "exalted", "chart": "d9"}],
+      "domain": ["marriage"],
+      "effect": "Saturn exalted in the Navamsa: a committed, enduring, loyal marriage foundation — the bond lasts and matures.",
+      "source": "Navamsa analysis (BPHS varga chapter)",
+      "tradition": "Parashari",
+      "weight": 0.65
+    },
+    {
+      "id": "moon-exalted-d9",
+      "conditions": [{"type": "dignity", "planet": "Moon", "dignity": "exalted", "chart": "d9"}],
+      "domain": ["marriage"],
+      "effect": "Moon exalted in the Navamsa: emotional fulfilment in marriage and a warm, nurturing spouse — a strong 'fruit-chart' marriage indicator.",
+      "source": "Navamsa analysis (BPHS varga chapter)",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "venus-in-7th",
+      "conditions": [{"type": "planet_in_house", "planet": "Venus", "house": 7}],
+      "domain": ["marriage"],
+      "effect": "Venus in the 7th: a loving, attractive, refined spouse and strong marital affection (especially favourable in a man's chart).",
+      "source": "Saravali; Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "jupiter-in-7th",
+      "conditions": [{"type": "planet_in_house", "planet": "Jupiter", "house": 7}],
+      "domain": ["marriage"],
+      "effect": "Jupiter in the 7th: a wise, principled, virtuous spouse and a harmonious marriage (especially favourable in a woman's chart).",
+      "source": "Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "saturn-in-7th",
+      "conditions": [{"type": "planet_in_house", "planet": "Saturn", "house": 7}],
+      "domain": ["marriage"],
+      "effect": "Saturn in the 7th: delayed but dutiful, enduring marriage — often a mature, serious or older spouse; commitment over romance.",
+      "source": "BPHS; Saravali",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "venus-debilitated",
+      "conditions": [{"type": "dignity", "planet": "Venus", "dignity": "debilitated"}],
+      "domain": ["marriage"],
+      "effect": "Venus debilitated: effort or dissatisfaction around love, comfort and relationships until maturity or cancellation improves it.",
+      "source": "BPHS",
+      "tradition": "Parashari",
+      "weight": 0.55
+    },
+    {
+      "id": "jupiter-in-5th",
+      "conditions": [{"type": "planet_in_house", "planet": "Jupiter", "house": 5}],
+      "domain": ["children"],
+      "effect": "Jupiter (children-karaka) in the 5th: favourable for progeny — wise, virtuous children and good creative/intellectual fruit.",
+      "source": "Phaladeepika ch.9",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "saturn-in-5th",
+      "conditions": [{"type": "planet_in_house", "planet": "Saturn", "house": 5}],
+      "domain": ["children"],
+      "effect": "Saturn in the 5th: delay or fewer children, and a serious, karmic tone to progeny and romance.",
+      "source": "BPHS; Jataka Parijata",
+      "tradition": "Parashari",
+      "weight": 0.55
+    },
+    {
+      "id": "second-lord-well-placed",
+      "conditions": [{"type": "lord_in_house", "house": 2, "in_house": [1, 2, 4, 5, 9, 10, 11]}],
+      "domain": ["wealth"],
+      "effect": "2nd lord (wealth) well-placed in a kendra/trikona/2nd/11th: supports accumulation of wealth and a stable financial base.",
+      "source": "BPHS (dhana yogas)",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "eleventh-lord-well-placed",
+      "conditions": [{"type": "lord_in_house", "house": 11, "in_house": [1, 2, 5, 9, 10, 11]}],
+      "domain": ["wealth"],
+      "effect": "11th lord (gains) well-placed: strong, recurring income and fulfilment of financial desires.",
+      "source": "BPHS (dhana yogas)",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "jupiter-in-wealth-houses",
+      "conditions": [{"type": "planet_in_house", "planet": "Jupiter", "house": [2, 11]}],
+      "domain": ["wealth"],
+      "effect": "Jupiter in the 2nd or 11th: wealth and gains through wisdom, ethics, advisory work or good fortune.",
+      "source": "Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.55
+    },
+    {
+      "id": "hora-sun-majority",
+      "conditions": [{"type": "hora_majority", "hora": "Sun"}],
+      "domain": ["wealth"],
+      "effect": "Most planets in the Sun's hora (D2): wealth earned actively — through effort, enterprise, initiative and self-drive.",
+      "source": "Hora (D2) analysis (BPHS)",
+      "tradition": "Parashari",
+      "weight": 0.5
+    },
+    {
+      "id": "hora-moon-majority",
+      "conditions": [{"type": "hora_majority", "hora": "Moon"}],
+      "domain": ["wealth"],
+      "effect": "Most planets in the Moon's hora (D2): wealth built through accumulation, saving, receptivity and steady growth rather than aggressive pursuit.",
+      "source": "Hora (D2) analysis (BPHS)",
+      "tradition": "Parashari",
+      "weight": 0.5
+    },
+    {
+      "id": "lagna-lord-in-dusthana",
+      "conditions": [{"type": "lord_in_house", "house": 1, "in_house": [6, 8, 12]}],
+      "domain": ["health"],
+      "effect": "Lagna lord in a dusthana (6/8/12): vitality and health need conscious care; wellbeing improves with effort and after early challenges.",
+      "source": "BPHS",
+      "tradition": "Parashari",
+      "weight": 0.55
+    },
+    {
+      "id": "jupiter-in-lagna-health",
+      "conditions": [{"type": "planet_in_house", "planet": "Jupiter", "house": 1}],
+      "domain": ["health", "temperament"],
+      "effect": "Jupiter in the 1st: a protective, benefic influence on health, optimism and overall wellbeing.",
+      "source": "Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.5
+    },
+    {
+      "id": "ketu-in-8th-spiritual",
+      "conditions": [{"type": "planet_in_house", "planet": "Ketu", "house": 8}],
+      "domain": ["spirituality"],
+      "effect": "Ketu in the 8th: strong pull toward the occult, metaphysics and hidden knowledge; a natural investigative-spiritual seeker.",
+      "source": "Uttara Kalamrita; classical",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "jupiter-own-in-8th-spiritual",
+      "conditions": [{"type": "planet_in_house", "planet": "Jupiter", "house": 8},
+                     {"type": "dignity", "planet": "Jupiter", "dignity": "own sign"}],
+      "domain": ["spirituality"],
+      "effect": "Jupiter dignified in the 8th: deep philosophical and metaphysical wisdom, and genuine interest in astrology, the esoteric and profound subjects.",
+      "source": "BPHS; classical",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "moon-in-12th-spiritual",
+      "conditions": [{"type": "planet_in_house", "planet": "Moon", "house": 12}],
+      "domain": ["spirituality"],
+      "effect": "Moon in the 12th: an introspective, meditative, inward-turning nature drawn to solitude, retreat and moksha.",
+      "source": "Phaladeepika; BPHS",
+      "tradition": "Parashari",
+      "weight": 0.55
+    },
+    {
+      "id": "mercury-exalted",
+      "conditions": [{"type": "dignity", "planet": "Mercury", "dignity": "exalted"}],
+      "domain": ["temperament"],
+      "effect": "Mercury exalted: a brilliant, precise, analytical intellect and strong communication/learning ability (check for combustion, which turns it inward).",
+      "source": "BPHS; Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.6
+    },
+    {
+      "id": "moon-in-6th",
+      "conditions": [{"type": "planet_in_house", "planet": "Moon", "house": 6}],
+      "domain": ["temperament"],
+      "effect": "Moon in the 6th: a hardworking, service-minded but worry-prone and emotionally restless mind; identity tied to being useful.",
+      "source": "Phaladeepika",
+      "tradition": "Parashari",
+      "weight": 0.55
+    },
+    {
+      "id": "mars-debilitated",
+      "conditions": [{"type": "dignity", "planet": "Mars", "dignity": "debilitated"}],
+      "domain": ["temperament"],
+      "effect": "Mars debilitated: softened assertiveness and a conflict-avoidant streak; achieves through patience and indirectness rather than force.",
+      "source": "BPHS",
+      "tradition": "Parashari",
+      "weight": 0.55
+    }
+  ]
+}
