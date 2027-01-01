@@ -10,9 +10,9 @@ import sys
 import uuid
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -32,6 +32,8 @@ import tables as T
 from services.chatbot import DEFAULT_MODEL, answer_chat_question
 from services.claims import build_claims, generate_blind_test_cards
 from services.places_ext import resolve_place, search_places
+from services.ratelimit import limiter
+from services.seo import OG_IMAGE_SVG, build_robots_txt, build_sitemap_xml, inject_seo_html
 from services.varga_summary import build_varga_summaries
 from services.whatif import build_what_if_diff
 from storage.db import VERDICT_SCORES, birth_decade_from_dob, get_store
@@ -351,8 +353,48 @@ def what_if_endpoint(req: WhatIfRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _client_ip(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for")
+    if fwd:
+        return fwd.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _public_base_url(request: Request) -> str:
+    env_url = os.environ.get("PUBLIC_BASE_URL", "").strip()
+    if env_url:
+        return env_url.rstrip("/")
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+    host = request.headers.get("host", request.url.netloc)
+    return f"{proto}://{host}".rstrip("/")
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots_txt(request: Request):
+    return PlainTextResponse(build_robots_txt(_public_base_url(request)))
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap_xml(request: Request):
+    return Response(
+        content=build_sitemap_xml(_public_base_url(request)),
+        media_type="application/xml",
+    )
+
+
+@app.get("/og-image.svg", include_in_schema=False)
+def og_image():
+    return Response(
+        content=OG_IMAGE_SVG,
+        media_type="image/svg+xml",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.post("/api/blind-test/start")
-def start_blind_test(details: BirthDetails):
+def start_blind_test(details: BirthDetails, request: Request):
+    if not limiter.allow(f"bt:{_client_ip(request)}", max_requests=20, window_seconds=3600):
+        raise HTTPException(status_code=429, detail="Too many blind tests from this IP. Please try again later.")
     try:
         lat, lon, tz, label, country = resolve_place(
             details.place, details.lat, details.lon, details.tz
@@ -500,7 +542,9 @@ def submit_blind_test(req: BlindTestSubmitRequest):
 
 
 @app.post("/api/feedback/claim")
-def submit_claim_feedback(req: ClaimFeedbackRequest):
+def submit_claim_feedback(req: ClaimFeedbackRequest, request: Request):
+    if not limiter.allow(f"fb:{_client_ip(request)}", max_requests=150, window_seconds=3600):
+        raise HTTPException(status_code=429, detail="Rate limit reached for feedback submissions.")
     fid = get_store().record_claim_feedback(req.model_dump())
     return {"status": "recorded", "id": fid}
 
@@ -566,7 +610,12 @@ def chat_status(session_id: str = Query(..., min_length=3)):
 
 
 @app.post("/api/chat")
-def chat_endpoint(req: ChatRequest):
+def chat_endpoint(req: ChatRequest, request: Request):
+    if not limiter.allow(f"chat:{_client_ip(request)}", max_requests=30, window_seconds=3600):
+        raise HTTPException(
+            status_code=429,
+            detail={"code": "IP_RATE_LIMIT", "message": "Hourly chat rate limit reached. Please try again shortly."},
+        )
     store = get_store()
     session_id = req.session_id or str(uuid.uuid4())
     quota = store.get_chat_quota(session_id)
@@ -693,13 +742,22 @@ if os.path.isdir(WEB_DIST):
     if os.path.isdir(assets_dir):
         app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
-    @app.get("/{full_path:path}")
-    def serve_spa(full_path: str):
+    _INDEX_HTML_PATH = os.path.join(WEB_DIST, "index.html")
+    with open(_INDEX_HTML_PATH, "r", encoding="utf-8") as _f:
+        _INDEX_HTML_TEMPLATE = _f.read()
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str, request: Request):
         candidate = os.path.join(WEB_DIST, full_path)
         if full_path and os.path.isfile(candidate):
             return FileResponse(candidate)
-        return FileResponse(
-            os.path.join(WEB_DIST, "index.html"),
+        rendered = inject_seo_html(
+            _INDEX_HTML_TEMPLATE,
+            path="/" + full_path.strip("/"),
+            base_url=_public_base_url(request),
+        )
+        return HTMLResponse(
+            content=rendered,
             headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
         )
 else:

@@ -38,6 +38,14 @@ resource "google_artifact_registry_repository" "repo" {
   repository_id = "matrimony-match-repo"
   description   = "Docker repository for Matrimony Match API"
   format        = "DOCKER"
+
+  cleanup_policies {
+    id     = "keep-recent-versions"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 3
+    }
+  }
 }
 
 # --------------------------------------------------------------------------
@@ -144,6 +152,11 @@ resource "google_cloud_run_v2_service" "api" {
       env {
         name  = "FIRESTORE_DATABASE_ID"
         value = var.firestore_database_id
+      }
+
+      env {
+        name  = "REQUIRE_CHAT_LOGIN"
+        value = "true"
       }
 
       # Inject Secret from Secret Manager as Env Var

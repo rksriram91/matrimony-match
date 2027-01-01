@@ -19,7 +19,9 @@ import {
 import { BirthBar } from "./components/BirthBar";
 import { BlindTestView } from "./components/BlindTestView";
 import { EvidenceView } from "./components/EvidenceView";
+import { GUIDE_ARTICLES, GuidesView } from "./components/GuidesView";
 import { HoroscopeChatbot } from "./components/HoroscopeChatbot";
+import { LegalView } from "./components/LegalView";
 import { MatchView } from "./components/MatchView";
 import { MyChartView } from "./components/MyChartView";
 import { SessionDrawer } from "./components/SessionDrawer";
@@ -33,6 +35,53 @@ import type {
 } from "./types";
 
 type TabId = "chart" | "whatif" | "blind" | "match" | "evidence";
+
+interface RouteState {
+  kind: "tab" | "guide" | "privacy" | "terms";
+  tab: TabId;
+  guideSlug?: string;
+}
+
+const TAB_TO_PATH: Record<TabId, string> = {
+  chart: "/",
+  whatif: "/what-if",
+  blind: "/blind-test",
+  match: "/matchmaking",
+  evidence: "/evidence",
+};
+
+const ROUTE_TITLES: Record<string, string> = {
+  "/": "Jadhagam Lab — Free Sidereal Vedic Birth Chart & All 16 Shodashavarga Charts",
+  "/what-if": "What If Birth Chart Simulator | Jadhagam Lab",
+  "/blind-test": "60-Second Barnum-Proof Vedic Astrology Blind Test | Jadhagam Lab",
+  "/matchmaking": "Free 10-Porutham & 36-Guna Ashtakoota Calculator | Jadhagam Lab",
+  "/evidence": "Evidence Lab — Does Vedic Astrology Work? | Jadhagam Lab",
+  "/privacy": "Privacy Policy | Jadhagam Lab",
+  "/terms": "Terms of Use | Jadhagam Lab",
+};
+
+function parseRoute(pathname: string, search: string): RouteState {
+  const clean = "/" + pathname.replace(/^\/+|\/+$/g, "");
+  if (clean.startsWith("/guides/")) {
+    return { kind: "guide", tab: "chart", guideSlug: clean.replace("/guides/", "") };
+  }
+  if (clean === "/privacy") return { kind: "privacy", tab: "chart" };
+  if (clean === "/terms") return { kind: "terms", tab: "chart" };
+  if (clean === "/what-if") return { kind: "tab", tab: "whatif" };
+  if (clean === "/blind-test") return { kind: "tab", tab: "blind" };
+  if (clean === "/matchmaking") return { kind: "tab", tab: "match" };
+  if (clean === "/evidence") return { kind: "tab", tab: "evidence" };
+
+  // Legacy query-param fallback (?mode=blind)
+  const params = new URLSearchParams(search);
+  const mode = params.get("mode") || params.get("tab");
+  if (mode === "blind") return { kind: "tab", tab: "blind" };
+  if (mode === "whatif") return { kind: "tab", tab: "whatif" };
+  if (mode === "match") return { kind: "tab", tab: "match" };
+  if (mode === "evidence") return { kind: "tab", tab: "evidence" };
+
+  return { kind: "tab", tab: "chart" };
+}
 
 const DEFAULT_BIRTH: BirthInput = {
   name: "Priya",
@@ -62,16 +111,18 @@ function loadSavedProfiles(): SavedProfile[] {
   return [];
 }
 
-const TABS: { id: TabId; label: string; shortLabel: string; icon: React.FC<{ className?: string }> }[] = [
-  { id: "chart", label: "My Chart", shortLabel: "Chart", icon: Compass },
-  { id: "whatif", label: "What If?", shortLabel: "What If", icon: Shuffle },
-  { id: "blind", label: "Blind Test", shortLabel: "Blind Test", icon: FlaskConical },
-  { id: "match", label: "Matchmaking", shortLabel: "Match", icon: HeartHandshake },
-  { id: "evidence", label: "Evidence Lab", shortLabel: "Evidence", icon: BarChart3 },
+const TABS: { id: TabId; label: string; shortLabel: string; path: string; icon: React.FC<{ className?: string }> }[] = [
+  { id: "chart", label: "My Chart", shortLabel: "Chart", path: "/", icon: Compass },
+  { id: "whatif", label: "What If?", shortLabel: "What If", path: "/what-if", icon: Shuffle },
+  { id: "blind", label: "Blind Test", shortLabel: "Blind Test", path: "/blind-test", icon: FlaskConical },
+  { id: "match", label: "Matchmaking", shortLabel: "Match", path: "/matchmaking", icon: HeartHandshake },
+  { id: "evidence", label: "Evidence Lab", shortLabel: "Evidence", path: "/evidence", icon: BarChart3 },
 ];
 
 export default function App() {
-  const [tab, setTab] = useState<TabId>("chart");
+  const [route, setRoute] = useState<RouteState>(() =>
+    parseRoute(window.location.pathname, window.location.search)
+  );
   const [birth, setBirth] = useState<BirthInput>(loadSavedBirth);
   const [chartData, setChartData] = useState<ChartResponse | null>(null);
   const [chartLoading, setChartLoading] = useState(false);
@@ -122,14 +173,37 @@ export default function App() {
     [refreshSession]
   );
 
-  // Initial load: support ?mode=blind direct entry link + ?session=JLAB-XXXX-XXXX restore link
+  const navigate = useCallback(
+    (path: string) => {
+      const cleanPath = "/" + path.replace(/^\/+|\/+$/g, "");
+      if (window.location.pathname !== cleanPath) {
+        window.history.pushState({}, "", cleanPath);
+      }
+      const next = parseRoute(cleanPath, "");
+      setRoute(next);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (next.kind === "tab" && next.tab === "evidence") {
+        refreshEvidence();
+      }
+      const guide = next.guideSlug ? GUIDE_ARTICLES.find((g) => g.slug === next.guideSlug) : null;
+      document.title = guide ? `${guide.title} | Jadhagam Lab` : ROUTE_TITLES[cleanPath] || ROUTE_TITLES["/"];
+    },
+    [refreshEvidence]
+  );
+
+  // Sync browser Back/Forward buttons
+  useEffect(() => {
+    const onPop = () => {
+      setRoute(parseRoute(window.location.pathname, window.location.search));
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // Initial load: handle ?session=JLAB-XXXX-XXXX restore link + compute chart
   useEffect(() => {
     const init = async () => {
       const params = new URLSearchParams(window.location.search);
-      const mode = params.get("mode") || params.get("tab");
-      if (mode === "blind" || mode === "whatif" || mode === "match" || mode === "evidence" || mode === "chart") {
-        setTab(mode);
-      }
       const code = params.get("session");
       if (code) {
         try {
@@ -153,13 +227,6 @@ export default function App() {
     refreshEvidence();
     refreshSession();
   }, [refreshEvidence, refreshSession]);
-
-  const handleTabChange = (next: TabId) => {
-    setTab(next);
-    if (next === "evidence") {
-      refreshEvidence();
-    }
-  };
 
   const handleSaveCurrentProfile = () => {
     const label = `${birth.name?.trim() || "Chart"} (${birth.place.split(",")[0]})`;
@@ -202,12 +269,21 @@ export default function App() {
     await computeChart(birth);
   };
 
+  const tab = route.tab;
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F4] pb-20 md:pb-10">
+    <div className="min-h-screen flex flex-col bg-[#FAF8F4] pb-20 md:pb-6">
       {/* Top Navigation */}
       <header className="sticky top-0 z-30 bg-[#FAF8F4]/90 backdrop-blur-md border-b border-[#E8E2D6]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 shrink-0">
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate("/");
+            }}
+            className="flex items-center gap-2.5 shrink-0"
+          >
             <div className="w-8 h-8 rounded-xl bg-[#312E81] text-white flex items-center justify-center font-editorial text-lg font-semibold shadow-xs">
               J
             </div>
@@ -219,18 +295,21 @@ export default function App() {
                 Testable Vedic Astrology
               </div>
             </div>
-          </div>
+          </a>
 
-          <nav className="hidden md:flex items-center gap-1 bg-white border border-[#E6DFD3] rounded-xl p-1">
+          <nav className="hidden md:flex items-center gap-1 bg-white border border-[#E6DFD3] rounded-xl p-1" aria-label="Main Navigation">
             {TABS.map((t) => {
               const Icon = t.icon;
-              const active = tab === t.id;
+              const active = route.kind === "tab" && tab === t.id;
               return (
-                <button
+                <a
                   key={t.id}
-                  type="button"
-                  onClick={() => handleTabChange(t.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  href={t.path}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate(t.path);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                     active
                       ? "bg-[#312E81] text-white shadow-xs"
                       : "text-[#57534E] hover:text-[#171614] hover:bg-[#FAF8F4]"
@@ -247,7 +326,7 @@ export default function App() {
                       {evidence.overview.total_votes}
                     </span>
                   )}
-                </button>
+                </a>
               );
             })}
           </nav>
@@ -281,7 +360,7 @@ export default function App() {
           </div>
         )}
 
-        {(tab === "chart" || tab === "whatif" || tab === "blind") && (
+        {route.kind === "tab" && (tab === "chart" || tab === "whatif" || tab === "blind") && (
           <BirthBar
             birth={birth}
             onChange={setBirth}
@@ -290,47 +369,115 @@ export default function App() {
           />
         )}
 
-        {chartError && (
+        {chartError && route.kind === "tab" && (
           <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-800">
             {chartError}
           </div>
         )}
 
-        {tab === "chart" && chartData && (
+        {route.kind === "tab" && tab === "chart" && chartData && (
           <MyChartView
             birth={birth}
             data={chartData}
             savedVotes={session?.voted_claims}
-            onStartBlindTest={() => handleTabChange("blind")}
+            onStartBlindTest={() => navigate(TAB_TO_PATH.blind)}
             onVoteRecorded={handleVoteOrTestUpdate}
           />
         )}
 
-        {tab === "whatif" && (
+        {route.kind === "tab" && tab === "whatif" && (
           <WhatIfView birth={birth} onVoteRecorded={handleVoteOrTestUpdate} />
         )}
 
-        {tab === "blind" && (
+        {route.kind === "tab" && tab === "blind" && (
           <BlindTestView
             birth={birth}
             onTestCompleted={handleVoteOrTestUpdate}
-            onExploreChart={() => handleTabChange("chart")}
+            onExploreChart={() => navigate(TAB_TO_PATH.chart)}
           />
         )}
 
-        {tab === "match" && (
+        {route.kind === "tab" && tab === "match" && (
           <MatchView userBirth={birth} onFeedbackRecorded={handleVoteOrTestUpdate} />
         )}
 
-        {tab === "evidence" && (
+        {route.kind === "tab" && tab === "evidence" && (
           <EvidenceView
             data={evidence}
             loading={evidenceLoading}
             onRefresh={refreshEvidence}
-            onTakeBlindTest={() => handleTabChange("blind")}
+            onTakeBlindTest={() => navigate(TAB_TO_PATH.blind)}
           />
         )}
+
+        {route.kind === "guide" && route.guideSlug && (
+          <GuidesView slug={route.guideSlug} onNavigate={navigate} />
+        )}
+
+        {(route.kind === "privacy" || route.kind === "terms") && (
+          <LegalView page={route.kind} onNavigate={navigate} />
+        )}
       </main>
+
+      {/* SEO Internal-Linking Footer */}
+      <footer className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-12 pb-6 mt-8 border-t border-[#E8E2D6] text-xs text-[#78716C]">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="space-y-1.5">
+            <div className="font-editorial text-lg font-semibold text-[#171614]">Jadhagam Lab</div>
+            <p className="leading-relaxed">
+              Deterministic Lahiri sidereal Vedic astrology built for honest reflection, counterfactual exploration, and empirical testing.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <div className="font-semibold uppercase tracking-wider text-[10px] text-[#57534E]">
+              Research &amp; Guides
+            </div>
+            <ul className="space-y-1">
+              {GUIDE_ARTICLES.map((g) => (
+                <li key={g.slug}>
+                  <a
+                    href={g.path}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate(g.path);
+                    }}
+                    className="hover:text-[#312E81] hover:underline"
+                  >
+                    {g.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="space-y-1.5">
+            <div className="font-semibold uppercase tracking-wider text-[10px] text-[#57534E]">
+              Tools &amp; Trust
+            </div>
+            <ul className="space-y-1">
+              <li>
+                <a href="/blind-test" onClick={(e) => { e.preventDefault(); navigate("/blind-test"); }} className="hover:text-[#312E81] hover:underline">
+                  60-Second Barnum-Proof Blind Test
+                </a>
+              </li>
+              <li>
+                <a href="/matchmaking" onClick={(e) => { e.preventDefault(); navigate("/matchmaking"); }} className="hover:text-[#312E81] hover:underline">
+                  10-Porutham &amp; 36-Guna Calculator
+                </a>
+              </li>
+              <li>
+                <a href="/privacy" onClick={(e) => { e.preventDefault(); navigate("/privacy"); }} className="hover:text-[#312E81] hover:underline">
+                  Privacy Policy (Zero-PII Analytics)
+                </a>
+              </li>
+              <li>
+                <a href="/terms" onClick={(e) => { e.preventDefault(); navigate("/terms"); }} className="hover:text-[#312E81] hover:underline">
+                  Terms of Use &amp; Disclaimer
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </footer>
 
       {/* Slide-over Session & Saved Profiles Drawer */}
       <SessionDrawer
@@ -363,19 +510,22 @@ export default function App() {
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E6DFD3] px-2 py-1.5 flex justify-around">
         {TABS.map((t) => {
           const Icon = t.icon;
-          const active = tab === t.id;
+          const active = route.kind === "tab" && tab === t.id;
           return (
-            <button
+            <a
               key={t.id}
-              type="button"
-              onClick={() => handleTabChange(t.id)}
-              className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-semibold transition cursor-pointer ${
+              href={t.path}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(t.path);
+              }}
+              className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-semibold transition ${
                 active ? "text-[#312E81]" : "text-[#8C857B]"
               }`}
             >
               <Icon className="w-5 h-5" />
               <span>{t.shortLabel}</span>
-            </button>
+            </a>
           );
         })}
       </nav>

@@ -155,9 +155,6 @@ export const HoroscopeChatbot: React.FC<Props> = ({ birth, onAccountLinked }) =>
       >
         <MessageCircle className="w-4 h-4" />
         <span>Ask Jadhagam AI</span>
-        <span className="text-[10px] font-mono-num px-1.5 py-0.5 rounded-full bg-white/15">
-          Beta
-        </span>
       </button>
     );
   }

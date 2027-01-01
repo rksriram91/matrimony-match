@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   CheckCircle2,
   Compass,
+  Download,
   FlaskConical,
   Link2,
   RefreshCw,
@@ -36,7 +37,99 @@ export const BlindTestView: React.FC<Props> = ({ birth, onTestCompleted, onExplo
   const [copiedInvite, setCopiedInvite] = useState(false);
 
   const blindInviteUrl =
-    typeof window !== "undefined" ? `${window.location.origin}/?mode=blind` : "/?mode=blind";
+    typeof window !== "undefined" ? `${window.location.origin}/blind-test` : "/blind-test";
+
+  const downloadShareCard = (res: BlindTestResultResponse) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080;
+    canvas.height = 1080;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // Editorial warm-ivory background
+    ctx.fillStyle = "#FAF8F4";
+    ctx.fillRect(0, 0, 1080, 1080);
+
+    // Inner crisp card
+    ctx.fillStyle = "#FFFFFF";
+    ctx.strokeStyle = "#E2DBD0";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(64, 64, 952, 952, 40);
+    ctx.fill();
+    ctx.stroke();
+
+    // Brand badge
+    ctx.fillStyle = "#312E81";
+    ctx.beginPath();
+    ctx.roundRect(120, 120, 64, 64, 16);
+    ctx.fill();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 38px Georgia, serif";
+    ctx.fillText("J", 142, 165);
+
+    ctx.fillStyle = "#171614";
+    ctx.font = "600 34px Georgia, serif";
+    ctx.fillText("Jadhagam Lab", 204, 154);
+    ctx.fillStyle = "#78716C";
+    ctx.font = "600 18px sans-serif";
+    ctx.fillText("BARNUM-PROOF VEDIC ASTROLOGY BLIND TEST", 204, 182);
+
+    // Headline
+    ctx.fillStyle = "#171614";
+    ctx.font = "500 46px Georgia, serif";
+    ctx.fillText("Can you tell your real chart", 120, 290);
+    ctx.fillStyle = "#312E81";
+    ctx.fillText("from a shifted decoy?", 120, 348);
+
+    // Metric boxes
+    const boxes = [
+      { x: 120, label: "MY REAL CHART", val: `${res.real_score_pct}%`, bg: "#EEF2FF", fg: "#312E81" },
+      { x: 410, label: "DECOY CONTROL", val: `${res.decoy_score_pct}%`, bg: "#F5F1E9", fg: "#57534E" },
+      {
+        x: 700,
+        label: "NET SIGNAL LIFT",
+        val: `${res.lift_pct >= 0 ? "+" : ""}${res.lift_pct}%`,
+        bg: res.lift_pct > 0 ? "#ECFDF5" : "#FEF2F2",
+        fg: res.lift_pct > 0 ? "#047857" : "#BE123C",
+      },
+    ];
+    boxes.forEach((b) => {
+      ctx.fillStyle = b.bg;
+      ctx.beginPath();
+      ctx.roundRect(b.x, 420, 260, 210, 24);
+      ctx.fill();
+      ctx.fillStyle = "#57534E";
+      ctx.font = "bold 17px sans-serif";
+      ctx.fillText(b.label, b.x + 26, 470);
+      ctx.fillStyle = b.fg;
+      ctx.font = "bold 62px monospace";
+      ctx.fillText(b.val, b.x + 26, 565);
+    });
+
+    // Verdict & decoy note
+    ctx.fillStyle = "#171614";
+    ctx.font = "600 28px sans-serif";
+    ctx.fillText(res.headline.slice(0, 56), 120, 725);
+    ctx.fillStyle = "#78716C";
+    ctx.font = "22px sans-serif";
+    ctx.fillText(`Control used: ${res.decoy_shift_desc}`, 120, 772);
+
+    // Footer domain pill
+    ctx.fillStyle = "#171614";
+    ctx.beginPath();
+    ctx.roundRect(120, 860, 840, 84, 22);
+    ctx.fill();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "600 24px monospace";
+    const host = typeof window !== "undefined" ? window.location.host : "jadhagamlab.com";
+    ctx.fillText(`Take the 60s Blind Test: ${host}/blind-test`, 155, 910);
+
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = "jadhagam-lab-blind-test.png";
+    a.click();
+  };
 
   const handleStart = async () => {
     setLoading(true);
@@ -246,6 +339,13 @@ export const BlindTestView: React.FC<Props> = ({ birth, onTestCompleted, onExplo
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#312E81] hover:bg-[#252269] text-white text-xs font-semibold cursor-pointer"
               >
                 <Compass className="w-3.5 h-3.5" /> Explore My Full Chart →
+              </button>
+              <button
+                type="button"
+                onClick={() => downloadShareCard(result)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" /> Save PNG Card
               </button>
               <button
                 type="button"
