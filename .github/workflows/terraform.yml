@@ -8,7 +8,6 @@ on:
       - 'terraform/**'
 
 env:
-  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   REGION: us-central1
 
 jobs:
@@ -29,4 +28,6 @@ jobs:
         with:
           terraform_version: 1.7.5
       - run: terraform init
-      - run: terraform plan -var="project_id=${{ env.PROJECT_ID }}" -var="region=${{ env.REGION }}"
+      - env:
+          PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+        run: terraform plan -var="project_id=${PROJECT_ID}" -var="region=${REGION}"

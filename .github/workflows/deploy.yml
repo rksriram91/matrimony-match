@@ -8,7 +8,6 @@ on:
   workflow_dispatch:
 
 env:
-  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   REGION: us-central1
   SERVICE_NAME: matrimony-match-api
   REPO_NAME: matrimony-match-repo
@@ -41,15 +40,19 @@ jobs:
 
       - name: Import existing default Firestore DB if already present
         continue-on-error: true
+        env:
+          PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
         run: |
-          terraform import -var="project_id=${{ env.PROJECT_ID }}" -var="region=${{ env.REGION }}" \
-            google_firestore_database.database "projects/${{ env.PROJECT_ID }}/databases/(default)" || true
+          terraform import -var="project_id=${PROJECT_ID}" -var="region=${REGION}" \
+            google_firestore_database.database "projects/${PROJECT_ID}/databases/(default)" || true
 
       - name: Terraform Apply
+        env:
+          PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
         run: |
           terraform apply -auto-approve \
-            -var="project_id=${{ env.PROJECT_ID }}" \
-            -var="region=${{ env.REGION }}"
+            -var="project_id=${PROJECT_ID}" \
+            -var="region=${REGION}"
 
   deploy:
     name: Build & Deploy Container to Cloud Run
@@ -69,12 +72,14 @@ jobs:
         uses: google-github-actions/setup-gcloud@v2
 
       - name: Configure Docker for Artifact Registry
-        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
 
       - name: Build and Push Multi-Stage Docker Image
+        env:
+          PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
         run: |
-          IMAGE_TAG=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
-          LATEST_TAG=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest
+          IMAGE_TAG="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO_NAME}/${SERVICE_NAME}:${GITHUB_SHA}"
+          LATEST_TAG="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO_NAME}/${SERVICE_NAME}:latest"
           docker build -t "$IMAGE_TAG" -t "$LATEST_TAG" .
           docker push "$IMAGE_TAG"
           docker push "$LATEST_TAG"
@@ -85,7 +90,7 @@ jobs:
         with:
           service: ${{ env.SERVICE_NAME }}
           region: ${{ env.REGION }}
-          image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
+          image: ${{ env.REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
 
       - name: Print Live URL
         run: echo "LIVE CLOUD RUN URL: ${{ steps.deploy.outputs.url }}"
