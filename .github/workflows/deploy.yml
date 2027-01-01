@@ -93,4 +93,5 @@ jobs:
           image: ${{ env.REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
 
       - name: Print Live URL
-        run: echo "LIVE CLOUD RUN URL: ${{ steps.deploy.outputs.url }}"
+        run: |
+          echo "LIVE CLOUD RUN URL: ${{ steps.deploy.outputs.url }}"
