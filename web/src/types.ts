@@ -240,6 +240,12 @@ export interface SessionHistoryResponse {
   };
 }
 
+export interface AuthUser {
+  email: string;
+  display_name: string;
+  auth_provider?: string;
+}
+
 export interface ChatQuota {
   used: number;
   limit: number;
@@ -247,7 +253,7 @@ export interface ChatQuota {
   is_authenticated: boolean;
   login_gate_enabled: boolean;
   requires_login: boolean;
-  user: { email: string; display_name: string; auth_provider: string } | null;
+  user: AuthUser | null;
 }
 
 export interface ChatStatusResponse {

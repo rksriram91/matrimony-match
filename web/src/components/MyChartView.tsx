@@ -3,21 +3,25 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   FlaskConical,
   HelpCircle,
+  Lock,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
   AlertTriangle,
 } from "lucide-react";
-import { submitClaimFeedback, synthesizeChart } from "../api";
-import type { BirthInput, ChartResponse, ClaimCard, VargaKey, Verdict } from "../types";
+import { downloadChartReport, submitClaimFeedback, synthesizeChart } from "../api";
+import type { AuthUser, BirthInput, ChartResponse, ClaimCard, VargaKey, Verdict } from "../types";
 import { VedicChartSVG } from "./VedicChartSVG";
 
 interface Props {
   birth: BirthInput;
   data: ChartResponse;
+  authUser: AuthUser | null;
   savedVotes?: Record<string, Verdict>;
+  onRequireAuth: (reason: string) => void;
   onStartBlindTest: () => void;
   onVoteRecorded: () => void;
 }
@@ -35,7 +39,9 @@ const DOMAIN_LABELS: Record<string, string> = {
 export const MyChartView: React.FC<Props> = ({
   birth,
   data,
+  authUser,
   savedVotes,
+  onRequireAuth,
   onStartBlindTest,
   onVoteRecorded,
 }) => {
@@ -43,6 +49,7 @@ export const MyChartView: React.FC<Props> = ({
   const [chartStyle, setChartStyle] = useState<"south" | "north">("south");
   const [varga, setVarga] = useState<VargaKey>("d1");
   const [showAllVargas, setShowAllVargas] = useState(false);
+  const [downloadingReport, setDownloadingReport] = useState(false);
   const [selectedHouse, setSelectedHouse] = useState<number | null>(1);
   const [domainFilter, setDomainFilter] = useState<string>("all");
   const [localVotes, setLocalVotes] = useState<Record<string, Verdict>>({});
@@ -114,6 +121,23 @@ export const MyChartView: React.FC<Props> = ({
       setAiResult(res);
     } finally {
       setAiLoading(false);
+    }
+  };
+
+  const handleDownloadReport = async () => {
+    if (!authUser) {
+      onRequireAuth("Create a free account or sign in to download your full printable Jadhagam Report.");
+      return;
+    }
+    setDownloadingReport(true);
+    try {
+      await downloadChartReport(birth);
+    } catch (err) {
+      if (err instanceof Error && err.message === "AUTH_REQUIRED") {
+        onRequireAuth("Please sign in again to download your Jadhagam Report.");
+      }
+    } finally {
+      setDownloadingReport(false);
     }
   };
 
@@ -601,6 +625,15 @@ export const MyChartView: React.FC<Props> = ({
                 Every card below comes from deterministic Swiss Ephemeris positions + classical rules. Your anonymous votes feed the Evidence Lab.
               </p>
             </div>
+            <button
+              type="button"
+              onClick={handleDownloadReport}
+              disabled={downloadingReport}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#DFD8CA] hover:border-[#312E81] text-xs font-semibold text-[#171614] shadow-2xs transition cursor-pointer disabled:opacity-60"
+            >
+              {authUser ? <Download className="w-3.5 h-3.5 text-[#312E81]" /> : <Lock className="w-3.5 h-3.5 text-[#312E81]" />}
+              {downloadingReport ? "Preparing..." : "Download Full Report"}
+            </button>
           </div>
 
           {/* Domain Pills */}

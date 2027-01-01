@@ -5,10 +5,13 @@ import {
   FlaskConical,
   HeartHandshake,
   KeyRound,
+  LogIn,
   Shuffle,
 } from "lucide-react";
 import {
+  clearAuthToken,
   createFreshSessionId,
+  fetchAuthMe,
   fetchChart,
   fetchEvidence,
   fetchSessionHistory,
@@ -16,6 +19,7 @@ import {
   setSessionId,
   updateSessionHandle,
 } from "./api";
+import { AuthModal } from "./components/AuthModal";
 import { BirthBar } from "./components/BirthBar";
 import { BlindTestView } from "./components/BlindTestView";
 import { EvidenceView } from "./components/EvidenceView";
@@ -27,6 +31,7 @@ import { MyChartView } from "./components/MyChartView";
 import { SessionDrawer } from "./components/SessionDrawer";
 import { WhatIfView } from "./components/WhatIfView";
 import type {
+  AuthUser,
   BirthInput,
   ChartResponse,
   EvidenceResponse,
@@ -130,6 +135,9 @@ export default function App() {
   const [evidence, setEvidence] = useState<EvidenceResponse | null>(null);
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [session, setSession] = useState<SessionHistoryResponse | null>(null);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authReason, setAuthReason] = useState<string | undefined>(undefined);
   const [sessionDrawerOpen, setSessionDrawerOpen] = useState(false);
   const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>(loadSavedProfiles);
   const [restoredBanner, setRestoredBanner] = useState<string | null>(null);
@@ -200,9 +208,23 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  // Initial load: handle ?session=JLAB-XXXX-XXXX restore link + compute chart
+  const openAuthModal = useCallback((reason?: string) => {
+    setAuthReason(reason);
+    setAuthModalOpen(true);
+  }, []);
+
+  // Initial load: verify existing auth token + handle ?session= restore link + compute chart
   useEffect(() => {
     const init = async () => {
+      try {
+        const me = await fetchAuthMe();
+        if (me?.authenticated) {
+          setAuthUser(me.user);
+          setSessionId(me.session_id);
+        }
+      } catch {
+        clearAuthToken();
+      }
       const params = new URLSearchParams(window.location.search);
       const code = params.get("session");
       if (code) {
@@ -263,7 +285,9 @@ export default function App() {
     await computeChart(birth);
   };
 
-  const handleStartFreshSession = async () => {
+  const handleSignOut = async () => {
+    clearAuthToken();
+    setAuthUser(null);
     const freshId = createFreshSessionId();
     await refreshSession(freshId);
     await computeChart(birth);
@@ -331,24 +355,35 @@ export default function App() {
             })}
           </nav>
 
-          {/* Session / Keep Progress Button */}
-          <button
-            type="button"
-            onClick={() => {
-              refreshSession();
-              setSessionDrawerOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E6DFD3] hover:border-[#312E81] text-xs font-semibold text-[#171614] transition cursor-pointer shrink-0 shadow-2xs"
-          >
-            <KeyRound className="w-3.5 h-3.5 text-[#312E81]" />
-            <span className="hidden sm:inline font-mono-num">
-              {session?.display_handle || session?.sync_code || "Session"}
-            </span>
-            <span className="sm:hidden">Session</span>
-            {session && session.stats.total_votes > 0 && (
+          {/* Account / Sign In Button */}
+          {authUser ? (
+            <button
+              type="button"
+              onClick={() => {
+                refreshSession();
+                setSessionDrawerOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E6DFD3] hover:border-[#312E81] text-xs font-semibold text-[#171614] transition cursor-pointer shrink-0 shadow-2xs"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-[#312E81]" />
+              <span className="hidden sm:inline truncate max-w-[130px]">
+                {authUser.display_name || authUser.email.split("@")[0]}
+              </span>
+              <span className="sm:hidden">Account</span>
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            )}
-          </button>
+            </button>
+          ) : (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => openAuthModal()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#312E81] hover:bg-[#242164] text-white text-xs font-semibold transition cursor-pointer shadow-xs"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Sign In</span>
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
@@ -379,7 +414,9 @@ export default function App() {
           <MyChartView
             birth={birth}
             data={chartData}
+            authUser={authUser}
             savedVotes={session?.voted_claims}
+            onRequireAuth={openAuthModal}
             onStartBlindTest={() => navigate(TAB_TO_PATH.blind)}
             onVoteRecorded={handleVoteOrTestUpdate}
           />
@@ -392,13 +429,20 @@ export default function App() {
         {route.kind === "tab" && tab === "blind" && (
           <BlindTestView
             birth={birth}
+            authUser={authUser}
+            onRequireAuth={openAuthModal}
             onTestCompleted={handleVoteOrTestUpdate}
             onExploreChart={() => navigate(TAB_TO_PATH.chart)}
           />
         )}
 
         {route.kind === "tab" && tab === "match" && (
-          <MatchView userBirth={birth} onFeedbackRecorded={handleVoteOrTestUpdate} />
+          <MatchView
+            userBirth={birth}
+            authUser={authUser}
+            onRequireAuth={openAuthModal}
+            onFeedbackRecorded={handleVoteOrTestUpdate}
+          />
         )}
 
         {route.kind === "tab" && tab === "evidence" && (
@@ -483,9 +527,12 @@ export default function App() {
       <SessionDrawer
         open={sessionDrawerOpen}
         onClose={() => setSessionDrawerOpen(false)}
+        authUser={authUser}
         session={session}
         currentBirth={birth}
         savedProfiles={savedProfiles}
+        onOpenAuth={openAuthModal}
+        onSignOut={handleSignOut}
         onSaveCurrentProfile={handleSaveCurrentProfile}
         onLoadProfile={(p) => {
           setBirth(p.birth);
@@ -494,16 +541,25 @@ export default function App() {
         onDeleteProfile={handleDeleteProfile}
         onUpdateHandle={handleUpdateHandle}
         onRestoreCode={handleRestoreCode}
-        onStartFreshSession={handleStartFreshSession}
+      />
+
+      {/* Unified Email + Password Auth Modal */}
+      <AuthModal
+        open={authModalOpen}
+        reason={authReason}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={({ user, session_id }) => {
+          setAuthUser(user);
+          refreshSession(session_id);
+          computeChart(birth);
+        }}
       />
 
       {/* Frontpage Open-Model Horoscope & App-Guide Chatbot */}
       <HoroscopeChatbot
         birth={birth}
-        onAccountLinked={(sid) => {
-          refreshSession(sid);
-          computeChart(birth);
-        }}
+        authUser={authUser}
+        onRequireAuth={openAuthModal}
       />
 
       {/* Mobile / Android Bottom Tab Bar */}

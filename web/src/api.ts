@@ -1,4 +1,5 @@
 import type {
+  AuthUser,
   BirthInput,
   BlindTestResultResponse,
   BlindTestStartResponse,
@@ -230,18 +231,93 @@ export async function sendChatMessage(
   return body as ChatReplyResponse;
 }
 
-export async function loginAccount(email: string, display_name: string) {
+const TOKEN_KEY = "jadhagam_lab_auth_token";
+
+export function getAuthToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setAuthToken(token: string): void {
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function clearAuthToken(): void {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+export async function registerAccount(email: string, password: string, display_name: string) {
   return request<{
+    token: string;
     session_id: string;
     sync_code: string;
-    user: { email: string; display_name: string; auth_provider: string };
+    user: AuthUser;
     quota: ChatQuota;
-  }>("/api/auth/login", {
+  }>("/api/auth/register", {
     method: "POST",
     body: JSON.stringify({
       session_id: getOrCreateSessionId(),
       email,
+      password,
       display_name,
     }),
   });
+}
+
+export async function loginWithPassword(email: string, password: string) {
+  return request<{
+    token: string;
+    session_id: string;
+    sync_code: string;
+    user: AuthUser;
+    quota: ChatQuota;
+  }>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export async function fetchAuthMe() {
+  const token = getAuthToken();
+  if (!token) return null;
+  return request<{
+    authenticated: boolean;
+    session_id: string;
+    sync_code: string;
+    user: AuthUser;
+    quota: ChatQuota;
+  }>("/api/auth/me", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+async function downloadReportBlob(path: string, body: unknown, fallbackFilename: string) {
+  const token = getAuthToken();
+  if (!token) throw new Error("AUTH_REQUIRED");
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 401) throw new Error("AUTH_REQUIRED");
+  if (!res.ok) throw new Error(`Report generation failed (${res.status})`);
+  const htmlText = await res.text();
+  const blob = new Blob([htmlText], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fallbackFilename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+export async function downloadChartReport(birth: BirthInput) {
+  const slug = (birth.name || "chart").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "chart";
+  return downloadReportBlob("/api/report/chart", birth, `${slug}-jadhagam-report.html`);
+}
+
+export async function downloadMatchReport(groom: BirthInput, bride: BirthInput) {
+  return downloadReportBlob("/api/report/match", { groom, bride }, "jadhagam-lab-match-report.html");
 }

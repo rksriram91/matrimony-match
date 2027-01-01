@@ -29,10 +29,12 @@ import factsheet
 import interpret_llm
 import matching
 import tables as T
+from services.auth import create_token, hash_password, verify_password, verify_token
 from services.chatbot import DEFAULT_MODEL, answer_chat_question
 from services.claims import build_claims, generate_blind_test_cards
 from services.places_ext import resolve_place, search_places
 from services.ratelimit import limiter
+from services.reports import render_chart_report_html, render_match_report_html
 from services.seo import OG_IMAGE_SVG, build_robots_txt, build_sitemap_xml, inject_seo_html
 from services.varga_summary import build_varga_summaries
 from services.whatif import build_what_if_diff
@@ -154,10 +156,16 @@ class ChatRequest(BirthDetails):
     history: List[ChatTurn] = Field(default_factory=list)
 
 
-class AccountLoginRequest(BaseModel):
+class AccountRegisterRequest(BaseModel):
     session_id: str
     email: str = Field(..., pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(..., min_length=8, max_length=128)
     display_name: str = Field("", max_length=40)
+
+
+class AccountLoginRequest(BaseModel):
+    email: str = Field(..., pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(..., min_length=1, max_length=128)
 
 
 # ---------------------------------------------------------------------------
@@ -588,14 +596,133 @@ def restore_session(req: SessionRestoreRequest):
     return get_store().get_session_history(found["session_id"])
 
 
-@app.post("/api/auth/login")
-def account_login(req: AccountLoginRequest):
-    """Sign in or create an account to unlock 20 chatbot questions and link your Sync Code."""
-    return get_store().login_or_register_account(
+def _require_auth_user(request: Request) -> Dict[str, Any]:
+    auth_hdr = request.headers.get("authorization", "")
+    if not auth_hdr.lower().startswith("bearer "):
+        raise HTTPException(
+            status_code=401,
+            detail={"code": "AUTH_REQUIRED", "message": "Please sign in to access this feature."},
+        )
+    token = auth_hdr.split(" ", 1)[1].strip()
+    secret = get_store().get_or_create_signing_secret()
+    payload = verify_token(token, secret)
+    if not payload:
+        raise HTTPException(
+            status_code=401,
+            detail={"code": "AUTH_REQUIRED", "message": "Session expired or invalid. Please sign in again."},
+        )
+    return payload
+
+
+@app.post("/api/auth/register")
+def account_register(req: AccountRegisterRequest, request: Request):
+    if not limiter.allow(f"auth:{_client_ip(request)}", max_requests=20, window_seconds=3600):
+        raise HTTPException(status_code=429, detail="Too many signup attempts. Try again later.")
+    store = get_store()
+    pw_hash = hash_password(req.password)
+    res = store.register_account(
         session_id=req.session_id,
         email=req.email,
+        password_hash=pw_hash,
         display_name=req.display_name,
-        auth_provider="email",
+    )
+    if res is None:
+        raise HTTPException(
+            status_code=409,
+            detail="An account with this email already exists. Please sign in instead.",
+        )
+    secret = store.get_or_create_signing_secret()
+    token = create_token(
+        email=res["user"]["email"],
+        session_id=res["session_id"],
+        display_name=res["user"]["display_name"],
+        secret=secret,
+    )
+    return {**res, "token": token}
+
+
+@app.post("/api/auth/login")
+def account_login(req: AccountLoginRequest, request: Request):
+    if not limiter.allow(f"auth:{_client_ip(request)}", max_requests=30, window_seconds=3600):
+        raise HTTPException(status_code=429, detail="Too many login attempts. Try again later.")
+    store = get_store()
+    acc = store.get_account_by_email(req.email)
+    if not acc or not acc.get("password_hash") or not verify_password(req.password, acc["password_hash"]):
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    sid = acc["session_id"]
+    meta = store.ensure_session_code(sid)
+    quota = store.get_chat_quota(sid)
+    secret = store.get_or_create_signing_secret()
+    token = create_token(
+        email=acc["email"],
+        session_id=sid,
+        display_name=acc.get("display_name") or acc["email"].split("@")[0],
+        secret=secret,
+    )
+    return {
+        "token": token,
+        "session_id": sid,
+        "sync_code": meta["sync_code"],
+        "user": {
+            "email": acc["email"],
+            "display_name": acc.get("display_name") or acc["email"].split("@")[0],
+            "auth_provider": acc.get("auth_provider", "password"),
+        },
+        "quota": quota,
+    }
+
+
+@app.get("/api/auth/me")
+def account_me(request: Request):
+    payload = _require_auth_user(request)
+    store = get_store()
+    sid = payload["sid"]
+    meta = store.ensure_session_code(sid)
+    quota = store.get_chat_quota(sid)
+    return {
+        "authenticated": True,
+        "session_id": sid,
+        "sync_code": meta["sync_code"],
+        "user": {"email": payload["sub"], "display_name": payload.get("name", "")},
+        "quota": quota,
+    }
+
+
+@app.post("/api/report/chart")
+def download_chart_report(details: BirthDetails, request: Request):
+    """Login-gated complete printable HTML Jadhagam Report."""
+    user = _require_auth_user(request)
+    lat, lon, tz, label, _ = resolve_place(details.place, details.lat, details.lon, details.tz)
+    time_val = "12:00" if details.time_uncertain else details.time
+    fs = factsheet.build_factsheet(
+        details.name or "Explorer", details.gender, details.dob, time_val, lat, lon, tz, label
+    )
+    claims = build_claims(fs, time_uncertain=details.time_uncertain)
+    varga_summaries = build_varga_summaries(fs)
+    antardashas = _compute_antardashas(fs)
+    report_html = render_chart_report_html(fs, claims, varga_summaries, antardashas, user["sub"])
+    slug = "".join(c if c.isalnum() else "-" for c in (details.name or "chart").lower()).strip("-") or "chart"
+    return Response(
+        content=report_html,
+        media_type="text/html; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{slug}-jadhagam-report.html"'},
+    )
+
+
+@app.post("/api/report/match")
+def download_match_report(req: MatchByBirthRequest, request: Request):
+    """Login-gated complete printable HTML Matchmaking Report."""
+    user = _require_auth_user(request)
+    glat, glon, gtz, glabel, _ = resolve_place(req.groom.place, req.groom.lat, req.groom.lon, req.groom.tz)
+    blat, blon, btz, blabel, _ = resolve_place(req.bride.place, req.bride.lat, req.bride.lon, req.bride.tz)
+    g_fs = factsheet.build_factsheet(req.groom.name or "Person A", req.groom.gender, req.groom.dob, req.groom.time, glat, glon, gtz, glabel)
+    b_fs = factsheet.build_factsheet(req.bride.name or "Person B", req.bride.gender, req.bride.dob, req.bride.time, blat, blon, btz, blabel)
+    match_data = _build_match_payload(g_fs, b_fs)
+    report_html = render_match_report_html(match_data, user["sub"])
+    return Response(
+        content=report_html,
+        media_type="text/html; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="jadhagam-lab-match-report.html"'},
     )
 
 

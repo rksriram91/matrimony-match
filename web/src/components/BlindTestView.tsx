@@ -5,6 +5,7 @@ import {
   Download,
   FlaskConical,
   Link2,
+  Lock,
   RefreshCw,
   Share2,
   ShieldCheck,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { startBlindTest, submitBlindTest } from "../api";
 import type {
+  AuthUser,
   BirthInput,
   BlindTestResultResponse,
   BlindTestStartResponse,
@@ -21,11 +23,19 @@ import type {
 
 interface Props {
   birth: BirthInput;
+  authUser: AuthUser | null;
+  onRequireAuth: (reason: string) => void;
   onTestCompleted: () => void;
   onExploreChart: () => void;
 }
 
-export const BlindTestView: React.FC<Props> = ({ birth, onTestCompleted, onExploreChart }) => {
+export const BlindTestView: React.FC<Props> = ({
+  birth,
+  authUser,
+  onRequireAuth,
+  onTestCompleted,
+  onExploreChart,
+}) => {
   const [phase, setPhase] = useState<"intro" | "active" | "result">("intro");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -342,10 +352,17 @@ export const BlindTestView: React.FC<Props> = ({ birth, onTestCompleted, onExplo
               </button>
               <button
                 type="button"
-                onClick={() => downloadShareCard(result)}
+                onClick={() => {
+                  if (!authUser) {
+                    onRequireAuth("Sign in or create a free account to download your Blind Test PNG result card.");
+                    return;
+                  }
+                  downloadShareCard(result);
+                }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5" /> Save PNG Card
+                {authUser ? <Download className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                Save PNG Card
               </button>
               <button
                 type="button"

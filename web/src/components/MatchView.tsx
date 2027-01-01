@@ -1,15 +1,17 @@
 import React, { useState } from "react";
-import { Check, CheckCircle2, HeartHandshake, ShieldAlert, XCircle } from "lucide-react";
-import { fetchMatch, submitMatchFeedback } from "../api";
-import type { BirthInput, MatchResponse } from "../types";
+import { Check, CheckCircle2, Download, HeartHandshake, Lock, ShieldAlert, XCircle } from "lucide-react";
+import { downloadMatchReport, fetchMatch, submitMatchFeedback } from "../api";
+import type { AuthUser, BirthInput, MatchResponse } from "../types";
 import { PlaceAutocomplete } from "./PlaceAutocomplete";
 
 interface Props {
   userBirth: BirthInput;
+  authUser: AuthUser | null;
+  onRequireAuth: (reason: string) => void;
   onFeedbackRecorded: () => void;
 }
 
-export const MatchView: React.FC<Props> = ({ userBirth, onFeedbackRecorded }) => {
+export const MatchView: React.FC<Props> = ({ userBirth, authUser, onRequireAuth, onFeedbackRecorded }) => {
   const [groom, setGroom] = useState<BirthInput>({
     name: "Arjun",
     gender: "M",
@@ -28,6 +30,24 @@ export const MatchView: React.FC<Props> = ({ userBirth, onFeedbackRecorded }) =>
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+
+  const handleDownloadMatch = async () => {
+    if (!authUser) {
+      onRequireAuth("Create a free account or sign in to download your full Compatibility Report.");
+      return;
+    }
+    setDownloading(true);
+    try {
+      await downloadMatchReport(groom, bride);
+    } catch (err) {
+      if (err instanceof Error && err.message === "AUTH_REQUIRED") {
+        onRequireAuth("Please sign in again to download your Compatibility Report.");
+      }
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const handleCompute = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,6 +159,17 @@ export const MatchView: React.FC<Props> = ({ userBirth, onFeedbackRecorded }) =>
 
       {result && (
         <div className="space-y-5">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleDownloadMatch}
+              disabled={downloading}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-[#DFD8CA] hover:border-[#312E81] text-xs font-semibold text-[#171614] cursor-pointer disabled:opacity-60"
+            >
+              {authUser ? <Download className="w-3.5 h-3.5 text-[#312E81]" /> : <Lock className="w-3.5 h-3.5 text-[#312E81]" />}
+              {downloading ? "Preparing Report..." : "Download Compatibility Report"}
+            </button>
+          </div>
           {/* Headline Scorecards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="bg-white border border-[#E6DFD3] rounded-2xl p-4">

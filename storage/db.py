@@ -162,10 +162,16 @@ class SQLiteStore:
 
                 CREATE TABLE IF NOT EXISTS user_accounts (
                     email TEXT PRIMARY KEY,
+                    password_hash TEXT DEFAULT '',
                     display_name TEXT DEFAULT '',
                     session_id TEXT NOT NULL,
                     auth_provider TEXT DEFAULT 'email',
                     created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS app_config (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
                 );
 
                 CREATE TABLE IF NOT EXISTS chat_usage (
@@ -175,6 +181,10 @@ class SQLiteStore:
                 );
                 """
             )
+            # Safe migration for existing local SQLite DBs created before password_hash existed
+            cols = [r["name"] for r in conn.execute("PRAGMA table_info(user_accounts)").fetchall()]
+            if "password_hash" not in cols:
+                conn.execute("ALTER TABLE user_accounts ADD COLUMN password_hash TEXT DEFAULT ''")
 
     def upsert_session(
         self,
@@ -430,6 +440,70 @@ class SQLiteStore:
             ).fetchone()
             return int(row["message_count"])
 
+    def get_or_create_signing_secret(self) -> str:
+        env_secret = os.environ.get("AUTH_SECRET", "").strip()
+        if env_secret:
+            return env_secret
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT value FROM app_config WHERE key = 'auth_signing_secret'"
+            ).fetchone()
+            if row:
+                return row["value"]
+            val = secrets.token_urlsafe(32)
+            conn.execute(
+                "INSERT INTO app_config (key, value) VALUES ('auth_signing_secret', ?)",
+                (val,),
+            )
+            return val
+
+    def register_account(
+        self, session_id: str, email: str, password_hash: str, display_name: str = ""
+    ) -> Optional[Dict[str, Any]]:
+        norm_email = email.strip().lower()
+        clean_name = display_name.strip()[:40] or norm_email.split("@")[0]
+        with self._lock, self._connect() as conn:
+            existing = conn.execute(
+                "SELECT email, password_hash FROM user_accounts WHERE email = ?",
+                (norm_email,),
+            ).fetchone()
+            if existing and existing["password_hash"]:
+                return None
+            if existing:
+                conn.execute(
+                    "UPDATE user_accounts SET password_hash = ?, display_name = ? WHERE email = ?",
+                    (password_hash, clean_name, norm_email),
+                )
+                target_sid = conn.execute(
+                    "SELECT session_id FROM user_accounts WHERE email = ?", (norm_email,)
+                ).fetchone()["session_id"]
+            else:
+                target_sid = session_id
+                conn.execute(
+                    """
+                    INSERT INTO user_accounts (email, password_hash, display_name, session_id, auth_provider, created_at)
+                    VALUES (?, ?, ?, ?, 'password', ?)
+                    """,
+                    (norm_email, password_hash, clean_name, target_sid, _now_iso()),
+                )
+        meta = self.ensure_session_code(target_sid, display_handle=clean_name)
+        quota = self.get_chat_quota(target_sid)
+        return {
+            "session_id": target_sid,
+            "sync_code": meta["sync_code"],
+            "user": {"email": norm_email, "display_name": clean_name, "auth_provider": "password"},
+            "quota": quota,
+        }
+
+    def get_account_by_email(self, email: str) -> Optional[Dict[str, Any]]:
+        norm_email = email.strip().lower()
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT email, password_hash, display_name, session_id, auth_provider FROM user_accounts WHERE email = ?",
+                (norm_email,),
+            ).fetchone()
+            return dict(row) if row else None
+
     def login_or_register_account(
         self, session_id: str, email: str, display_name: str = "", auth_provider: str = "email"
     ) -> Dict[str, Any]:
@@ -660,6 +734,54 @@ class FirestoreStore:
         nxt = cur + 1
         ref.set({"session_id": session_id, "message_count": nxt, "updated_at": _now_iso()}, merge=True)
         return nxt
+
+    def get_or_create_signing_secret(self) -> str:
+        env_secret = os.environ.get("AUTH_SECRET", "").strip()
+        if env_secret:
+            return env_secret
+        ref = self.db.collection("app_config").document("auth_signing_secret")
+        snap = ref.get()
+        if snap.exists:
+            return snap.to_dict()["value"]
+        val = secrets.token_urlsafe(32)
+        ref.set({"value": val, "created_at": _now_iso()})
+        return val
+
+    def register_account(
+        self, session_id: str, email: str, password_hash: str, display_name: str = ""
+    ) -> Optional[Dict[str, Any]]:
+        norm_email = email.strip().lower()
+        clean_name = display_name.strip()[:40] or norm_email.split("@")[0]
+        ref = self.db.collection("user_accounts").document(norm_email)
+        snap = ref.get()
+        if snap.exists:
+            d = snap.to_dict()
+            if d.get("password_hash"):
+                return None
+            target_sid = d["session_id"]
+            ref.set({"password_hash": password_hash, "display_name": clean_name, "auth_provider": "password"}, merge=True)
+        else:
+            target_sid = session_id
+            ref.set({
+                "email": norm_email,
+                "password_hash": password_hash,
+                "display_name": clean_name,
+                "session_id": target_sid,
+                "auth_provider": "password",
+                "created_at": _now_iso(),
+            })
+        meta = self.ensure_session_code(target_sid, display_handle=clean_name)
+        quota = self.get_chat_quota(target_sid)
+        return {
+            "session_id": target_sid,
+            "sync_code": meta["sync_code"],
+            "user": {"email": norm_email, "display_name": clean_name, "auth_provider": "password"},
+            "quota": quota,
+        }
+
+    def get_account_by_email(self, email: str) -> Optional[Dict[str, Any]]:
+        snap = self.db.collection("user_accounts").document(email.strip().lower()).get()
+        return snap.to_dict() if snap.exists else None
 
     def login_or_register_account(
         self, session_id: str, email: str, display_name: str = "", auth_provider: str = "email"
