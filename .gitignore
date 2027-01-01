@@ -23,6 +23,15 @@ data/*.json
 profiles/*.md
 matches/*.md
 factsheets/*.json
+storage/*.db
+storage/*.db-shm
+storage/*.db-wal
+
+# Frontend / Mobile Builds
+web/node_modules/
+web/dist/
+web/android/
+web/ios/
 
 # macOS System Files
 .DS_Store

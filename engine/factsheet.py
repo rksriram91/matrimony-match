@@ -31,6 +31,16 @@ def build_factsheet(name, gender, dob, time_str, lat, lon, tz, place_label):
     d3 = astro.drekkana_chart(chart)
     d12 = astro.dwadasamsa_chart(chart)
     d2 = astro.hora_chart(chart)
+    d16 = astro.shodasamsa_chart(chart)
+    d20 = astro.vimsamsa_chart(chart)
+    d24 = astro.chaturvimsamsa_chart(chart)
+    d27 = astro.saptavimsamsa_chart(chart)
+    d30 = astro.trimsamsa_chart(chart)
+    d40 = astro.khavedamsa_chart(chart)
+    d45 = astro.akshavedamsa_chart(chart)
+    d60 = astro.shashtiamsa_chart(chart)
+    lagna_dps = astro.lagna_speed_deg_per_sec(chart["jd"], lat, lon)
+    time_precision = astro.varga_time_precision(chart["lagna"]["lon"], lagna_dps)
     planets = chart["planets"]
     lagna_rasi = chart["lagna"]["rasi"]
 
@@ -180,6 +190,15 @@ def build_factsheet(name, gender, dob, time_str, lat, lon, tz, place_label):
         "d7_saptamsa": varga_block(d7),
         "d10_dasamsa": varga_block(d10),
         "d12_dwadasamsa": varga_block(d12),
+        "d16_shodasamsa": varga_block(d16),
+        "d20_vimsamsa": varga_block(d20),
+        "d24_chaturvimsamsa": varga_block(d24),
+        "d27_saptavimsamsa": varga_block(d27),
+        "d30_trimsamsa": varga_block(d30),
+        "d40_khavedamsa": varga_block(d40),
+        "d45_akshavedamsa": varga_block(d45),
+        "d60_shashtiamsa": varga_block(d60),
+        "varga_time_precision": time_precision,
         "dashas": dashas,
         "dosha": {"mangal": md, "papa": papa},
         "yogas": yoga_list,

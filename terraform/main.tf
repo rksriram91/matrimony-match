@@ -22,7 +22,8 @@ resource "google_project_service" "apis" {
     "artifactregistry.googleapis.com",
     "secretmanager.googleapis.com",
     "firestore.googleapis.com",
-    "iam.googleapis.com"
+    "iam.googleapis.com",
+    "cloudresourcemanager.googleapis.com"
   ])
   service            = each.key
   disable_on_destroy = false
@@ -69,6 +70,17 @@ resource "google_secret_manager_secret" "llm_key" {
   }
 }
 
+# Ensure at least one secret version exists so Cloud Run startup never fails.
+# Add a real Groq/Gemini API key as a new version in Secret Manager anytime.
+resource "google_secret_manager_secret_version" "llm_key_init" {
+  secret      = google_secret_manager_secret.llm_key.id
+  secret_data = "unset"
+
+  lifecycle {
+    ignore_changes = [secret_data]
+  }
+}
+
 # Grant Cloud Run SA read access to the Secret
 resource "google_secret_manager_secret_iam_member" "secret_accessor" {
   secret_id = google_secret_manager_secret.llm_key.id
@@ -80,13 +92,33 @@ resource "google_secret_manager_secret_iam_member" "secret_accessor" {
 # 6. Cloud Run Service (Serverless Container Runner)
 # --------------------------------------------------------------------------
 resource "google_cloud_run_v2_service" "api" {
-  depends_on = [google_project_service.apis]
-  name       = var.service_name
-  location   = var.region
-  ingress    = "INGRESS_TRAFFIC_ALL"
+  depends_on = [
+    google_project_service.apis,
+    google_secret_manager_secret_version.llm_key_init,
+    google_secret_manager_secret_iam_member.secret_accessor,
+    google_firestore_database.database,
+  ]
+  name     = var.service_name
+  location = var.region
+  ingress  = "INGRESS_TRAFFIC_ALL"
+
+  lifecycle {
+    ignore_changes = [
+      template[0].containers[0].image,
+      client,
+      client_version,
+    ]
+  }
 
   template {
     service_account = google_service_account.cloud_run_sa.email
+
+    scaling {
+      min_instance_count = 0
+      max_instance_count = 20
+    }
+
+    max_instance_request_concurrency = 80
 
     containers {
       # Bootstrap with a standard public hello image to ensure terraform succeeds initial run.
@@ -97,9 +129,21 @@ resource "google_cloud_run_v2_service" "api" {
         container_port = 8080
       }
 
+      resources {
+        limits = {
+          cpu    = "1"
+          memory = "512Mi"
+        }
+      }
+
       env {
-        name  = "PORT"
-        value = "8080"
+        name  = "STORAGE_BACKEND"
+        value = "firestore"
+      }
+
+      env {
+        name  = "FIRESTORE_DATABASE_ID"
+        value = var.firestore_database_id
       }
 
       # Inject Secret from Secret Manager as Env Var

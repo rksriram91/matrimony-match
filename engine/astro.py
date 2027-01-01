@@ -217,17 +217,30 @@ def hora_sign(lon):
 
 
 def hora_chart(chart):
-    """Return each planet's hora (Sun/Leo or Moon/Cancer) + counts, for wealth reading."""
+    """Return each planet's hora (Sun/Leo or Moon/Cancer) + Lagna + counts."""
+    lagna = hora_sign(chart["lagna"]["lon"])
     planets = {}
     sun_c = moon_c = 0
     for name, det in chart["planets"].items():
         hs = hora_sign(det["lon"])
-        planets[name] = {"hora": "Sun" if hs == 4 else "Moon", "rasi_name": T.RASIS[hs]}
+        planets[name] = {
+            "hora": "Sun" if hs == 4 else "Moon",
+            "rasi": hs,
+            "rasi_name": T.RASIS[hs],
+            "house": (hs - lagna) % 12 + 1,
+        }
         if hs == 4:
             sun_c += 1
         else:
             moon_c += 1
-    return {"planets": planets, "sun_hora_count": sun_c, "moon_hora_count": moon_c}
+    return {
+        "lagna": lagna,
+        "lagna_name": T.RASIS[lagna],
+        "planets": planets,
+        "sun_hora_count": sun_c,
+        "moon_hora_count": moon_c,
+        "vargottama": [p for p, x in planets.items() if x["rasi"] == chart["planets"][p]["rasi"]],
+    }
 
 
 def drekkana_sign(lon):
@@ -252,6 +265,216 @@ def drekkana_chart(chart):
 
 def dwadasamsa_chart(chart):
     return _varga_chart(chart, dwadasamsa_sign)
+
+
+def trimsamsa_sign(lon):
+    """D30 (Parashari Trimsamsa — resilience, stress & hidden vulnerabilities).
+
+    Odd signs:  0-5° Ari (Mars), 5-10° Aqu (Saturn), 10-18° Sag (Jupiter),
+                18-25° Gem (Mercury), 25-30° Lib (Venus).
+    Even signs: 0-5° Tau (Venus), 5-12° Vir (Mercury), 12-20° Pis (Jupiter),
+                20-25° Cap (Saturn), 25-30° Sco (Mars).
+    """
+    lon = lon % 360.0
+    sign = int(lon // 30)
+    deg = lon % 30.0
+    odd = (sign % 2 == 0)  # 0-based: Aries=0 (odd), Taurus=1 (even)
+    if odd:
+        if deg < 5.0:
+            return 0   # Aries
+        if deg < 10.0:
+            return 10  # Aquarius
+        if deg < 18.0:
+            return 8   # Sagittarius
+        if deg < 25.0:
+            return 2   # Gemini
+        return 6       # Libra
+    else:
+        if deg < 5.0:
+            return 1   # Taurus
+        if deg < 12.0:
+            return 5   # Virgo
+        if deg < 20.0:
+            return 11  # Pisces
+        if deg < 25.0:
+            return 9   # Capricorn
+        return 7       # Scorpio
+
+
+def shashtiamsa_sign(lon):
+    """D60 (Parashari Shashtiamsa — 60 parts of 0.5°, fine karmic blueprint).
+
+    Standard BPHS method: (sign + floor((lon % 30) / 0.5)) % 12.
+    Note: Lagna changes every ~2 minutes of birth time.
+    """
+    lon = lon % 360.0
+    sign = int(lon // 30)
+    part = int((lon % 30.0) // 0.5)  # 0..59
+    return (sign + part) % 12
+
+
+def trimsamsa_chart(chart):
+    return _varga_chart(chart, trimsamsa_sign)
+
+
+def shashtiamsa_chart(chart):
+    return _varga_chart(chart, shashtiamsa_sign)
+
+
+def shodasamsa_sign(lon):
+    """D16 (vehicles, comforts, inner happiness): 16 parts of 1°52'30\".
+    Movable -> Aries(0); Fixed -> Leo(4); Dual -> Sagittarius(8).
+    """
+    lon = lon % 360.0
+    sign = int(lon // 30)
+    part = int((lon % 30.0) // (30.0 / 16.0))
+    start = (0, 4, 8)[sign % 3]
+    return (start + part) % 12
+
+
+def vimsamsa_sign(lon):
+    """D20 (spirituality, devotion, inner practice): 20 parts of 1°30'.
+    Movable -> Aries(0); Fixed -> Sagittarius(8); Dual -> Leo(4).
+    """
+    lon = lon % 360.0
+    sign = int(lon // 30)
+    part = int((lon % 30.0) // 1.5)
+    start = (0, 8, 4)[sign % 3]
+    return (start + part) % 12
+
+
+def chaturvimsamsa_sign(lon):
+    """D24 (Siddhamsa — education, learning, wisdom): 24 parts of 1°15'.
+    Odd signs -> Leo(4); Even signs -> Cancer(3).
+    """
+    lon = lon % 360.0
+    sign = int(lon // 30)
+    part = int((lon % 30.0) // 1.25)
+    start = 4 if sign % 2 == 0 else 3
+    return (start + part) % 12
+
+
+def saptavimsamsa_sign(lon):
+    """D27 (Bhamsa — physical stamina, strengths & vulnerabilities): 27 parts.
+    Fire -> Aries(0); Earth -> Cancer(3); Air -> Libra(6); Water -> Capricorn(9).
+    """
+    lon = lon % 360.0
+    sign = int(lon // 30)
+    part = int((lon % 30.0) // (30.0 / 27.0))
+    start = (0, 3, 6, 9)[sign % 4]
+    return (start + part) % 12
+
+
+def khavedamsa_sign(lon):
+    """D40 (maternal lineage & subtle auspicious/inauspicious tendencies): 40 parts of 0°45'.
+    Odd signs -> Aries(0); Even signs -> Libra(6).
+    """
+    lon = lon % 360.0
+    sign = int(lon // 30)
+    part = int((lon % 30.0) // 0.75)
+    start = 0 if sign % 2 == 0 else 6
+    return (start + part) % 12
+
+
+def akshavedamsa_sign(lon):
+    """D45 (paternal lineage, character & moral strength): 45 parts of 0°40'.
+    Movable -> Aries(0); Fixed -> Leo(4); Dual -> Sagittarius(8).
+    """
+    lon = lon % 360.0
+    sign = int(lon // 30)
+    part = int((lon % 30.0) // (30.0 / 45.0))
+    start = (0, 4, 8)[sign % 3]
+    return (start + part) % 12
+
+
+def shodasamsa_chart(chart):
+    return _varga_chart(chart, shodasamsa_sign)
+
+
+def vimsamsa_chart(chart):
+    return _varga_chart(chart, vimsamsa_sign)
+
+
+def chaturvimsamsa_chart(chart):
+    return _varga_chart(chart, chaturvimsamsa_sign)
+
+
+def saptavimsamsa_chart(chart):
+    return _varga_chart(chart, saptavimsamsa_sign)
+
+
+def khavedamsa_chart(chart):
+    return _varga_chart(chart, khavedamsa_sign)
+
+
+def akshavedamsa_chart(chart):
+    return _varga_chart(chart, akshavedamsa_sign)
+
+
+def lagna_speed_deg_per_sec(jd, lat, lon):
+    """Exact local rising speed of the sidereal Ascendant (degrees/second)."""
+    dt_sec = 60.0
+    _, asc0 = swe.houses_ex(jd, lat, lon, b"P", _FLAGS)
+    _, asc1 = swe.houses_ex(jd + dt_sec / 86400.0, lat, lon, b"P", _FLAGS)
+    delta = (asc1[0] - asc0[0]) % 360.0
+    if delta > 180.0:
+        delta -= 360.0
+    return max(abs(delta) / dt_sec, 1e-6)
+
+
+def varga_time_precision(asc_lon, deg_per_sec):
+    """Compute exact time-accuracy window & nearest Lagna-flip margin (in seconds)
+    for every one of the 16 Shodashavarga divisions."""
+    deg_in_sign = asc_lon % 30.0
+    sign = int((asc_lon % 360.0) // 30)
+    odd = (sign % 2 == 0)
+
+    equal_divs = {
+        "d1": 1, "d2": 2, "d3": 3, "d4": 4, "d7": 7, "d9": 9,
+        "d10": 10, "d12": 12, "d16": 16, "d20": 20, "d24": 24,
+        "d27": 27, "d40": 40, "d45": 45, "d60": 60,
+    }
+
+    out = {}
+    for key, n in equal_divs.items():
+        span = 30.0 / n
+        pos_in_slice = deg_in_sign % span
+        dist_earlier = pos_in_slice
+        dist_later = span - pos_in_slice
+        full_sec = round(span / deg_per_sec)
+        earlier_sec = max(1, round(dist_earlier / deg_per_sec))
+        later_sec = max(1, round(dist_later / deg_per_sec))
+        nearest_sec = min(earlier_sec, later_sec)
+        # Decent interpretation needs birth time accurate well inside the slice (<= 25% of slice width)
+        decent_sec = max(5, round(full_sec * 0.25))
+        out[key] = {
+            "slice_degrees": round(span, 3),
+            "full_window_seconds": full_sec,
+            "decent_accuracy_seconds": decent_sec,
+            "flip_earlier_seconds": earlier_sec,
+            "flip_later_seconds": later_sec,
+            "nearest_flip_seconds": nearest_sec,
+        }
+
+    # D30 has unequal bands
+    bands = [(0.0, 5.0), (5.0, 10.0), (10.0, 18.0), (18.0, 25.0), (25.0, 30.0)] if odd else [
+        (0.0, 5.0), (5.0, 12.0), (12.0, 20.0), (20.0, 25.0), (25.0, 30.0)
+    ]
+    lo, hi = next((a, b) for a, b in bands if a <= deg_in_sign < b) if deg_in_sign < 30.0 else bands[-1]
+    span = hi - lo
+    full_sec = round(span / deg_per_sec)
+    earlier_sec = max(1, round((deg_in_sign - lo) / deg_per_sec))
+    later_sec = max(1, round((hi - deg_in_sign) / deg_per_sec))
+    out["d30"] = {
+        "slice_degrees": round(span, 3),
+        "full_window_seconds": full_sec,
+        "decent_accuracy_seconds": max(15, round(full_sec * 0.25)),
+        "flip_earlier_seconds": earlier_sec,
+        "flip_later_seconds": later_sec,
+        "nearest_flip_seconds": min(earlier_sec, later_sec),
+    }
+
+    return out
 
 
 # ---------------------------------------------------------------------------

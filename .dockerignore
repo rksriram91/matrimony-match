@@ -1,0 +1,30 @@
+# Local environments & caches
+.git/
+.github/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Frontend build caches (built fresh in Stage 1 of Dockerfile)
+web/node_modules/
+web/dist/
+web/android/
+web/ios/
+
+# Private local chart files & local dev DB (never ship to cloud)
+data/
+profiles/
+matches/
+factsheets/
+storage/*.db
+storage/*.db-shm
+storage/*.db-wal
+
+# IaC & docs not needed at runtime
+terraform/
+scripts/
+docs/
+.env
+*.tfstate*

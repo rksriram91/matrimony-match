@@ -1,11 +1,6 @@
-name: Terraform CI/CD
+name: Terraform PR Plan
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'terraform/**'
   pull_request:
     branches:
       - main
@@ -17,45 +12,21 @@ env:
   REGION: us-central1
 
 jobs:
-  terraform:
-    name: 'Terraform Plan & Apply'
+  terraform-plan:
+    name: Terraform Plan (PR Check)
     runs-on: ubuntu-latest
-
-    # Use bash by default for all steps
     defaults:
       run:
         shell: bash
         working-directory: terraform
 
     steps:
-    - name: Checkout Code
-      uses: actions/checkout@v3
-
-    # Authenticate with Google Cloud using the Service Account JSON Key
-    - name: Authenticate to Google Cloud
-      uses: google-github-actions/auth@v1
-      with:
-        credentials_json: ${{ secrets.GCP_SA_KEY }}
-
-    # Install the latest version of Terraform CLI
-    - name: Setup Terraform
-      uses: hashicorp/setup-terraform@v2
-      with:
-        terraform_version: 1.5.0
-
-    # Check formatting of Terraform files
-    - name: Terraform Format Check
-      run: terraform fmt -check
-
-    # Initialize the Terraform working directory
-    - name: Terraform Init
-      run: terraform init
-
-    # Generates an execution plan for Terraform
-    - name: Terraform Plan
-      run: terraform plan -var="project_id=${{ env.PROJECT_ID }}" -var="region=${{ env.REGION }}" -out=tfplan
-
-    # Apply the changes (Only runs on push to main branch)
-    - name: Terraform Apply
-      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-      run: terraform apply -auto-approve tfplan
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.7.5
+      - run: terraform init
+      - run: terraform plan -var="project_id=${{ env.PROJECT_ID }}" -var="region=${{ env.REGION }}"

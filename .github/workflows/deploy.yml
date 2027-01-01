@@ -1,56 +1,91 @@
-name: Build and Deploy to GCP Cloud Run
+name: Provision & Deploy Jadhagam Lab to Cloud Run
 
 on:
   push:
     branches:
       - main
       - master
+  workflow_dispatch:
 
 env:
-  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }} # Enter your GCP Project ID in GitHub Secrets
+  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   REGION: us-central1
   SERVICE_NAME: matrimony-match-api
   REPO_NAME: matrimony-match-repo
 
 jobs:
-  deploy:
+  terraform:
+    name: Provision GCP Infrastructure (Terraform)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: terraform
+
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
-      # Authenticate with Google Cloud
-      # Recommendation: Set up Workload Identity Federation. 
-      # Alternatively, you can use a Service Account Key stored in GitHub Secrets as GCP_SA_KEY.
-      - name: Authenticate with Google Cloud
-        id: auth
-        uses: google-github-actions/auth@v1
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
 
-      # Setup gcloud CLI
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v1
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.7.5
 
-      # Configure Docker to use gcloud command-line tool as a credential helper
-      - name: Configure Docker
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Import existing default Firestore DB if already present
+        continue-on-error: true
         run: |
-          gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+          terraform import -var="project_id=${{ env.PROJECT_ID }}" -var="region=${{ env.REGION }}" \
+            google_firestore_database.database "projects/${{ env.PROJECT_ID }}/databases/(default)" || true
 
-      # Build and Tag the Docker Image
-      - name: Build and Push Docker Image
+      - name: Terraform Apply
+        run: |
+          terraform apply -auto-approve \
+            -var="project_id=${{ env.PROJECT_ID }}" \
+            -var="region=${{ env.REGION }}"
+
+  deploy:
+    name: Build & Deploy Container to Cloud Run
+    needs: [terraform]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+
+      - name: Build and Push Multi-Stage Docker Image
         run: |
           IMAGE_TAG=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
           LATEST_TAG=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest
-          
-          docker build -t $IMAGE_TAG -t $LATEST_TAG .
-          docker push $IMAGE_TAG
-          docker push $LATEST_TAG
+          docker build -t "$IMAGE_TAG" -t "$LATEST_TAG" .
+          docker push "$IMAGE_TAG"
+          docker push "$LATEST_TAG"
 
-      # Deploy the image to Cloud Run
       - name: Deploy to Cloud Run
-        uses: google-github-actions/deploy-cloudrun@v1
+        id: deploy
+        uses: google-github-actions/deploy-cloudrun@v2
         with:
           service: ${{ env.SERVICE_NAME }}
           region: ${{ env.REGION }}
           image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
+
+      - name: Print Live URL
+        run: echo "LIVE CLOUD RUN URL: ${{ steps.deploy.outputs.url }}"

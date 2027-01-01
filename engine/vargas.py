@@ -27,6 +27,8 @@ VARGAS = {
     "d9_navamsa":      ("D9  Navamsa",     "spouse, marriage, dharma, strength"),
     "d10_dasamsa":     ("D10 Dasamsa",     "career, status, karma"),
     "d12_dwadasamsa":  ("D12 Dwadasamsa",  "parents, lineage"),
+    "d30_trimsamsa":   ("D30 Trimsamsa",   "resilience, stress, hidden vulnerabilities"),
+    "d60_shashtiamsa": ("D60 Shashtiamsa", "fine karmic blueprint, deep planetary strength"),
 }
 ORDER = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]
 
