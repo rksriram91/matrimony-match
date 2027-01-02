@@ -2,7 +2,7 @@
 // Usage:
 //   cd web
 //   npm install @capacitor/core @capacitor/cli @capacitor/android
-//   VITE_API_BASE=https://<your-cloud-run-url> npm run build
+//   VITE_API_BASE=https://jadhagamlab.com npm run build
 //   npx cap add android && npx cap sync android && npx cap open android
 const config = {
   appId: "com.jadhagamlab.app",

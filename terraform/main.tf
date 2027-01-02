@@ -159,6 +159,11 @@ resource "google_cloud_run_v2_service" "api" {
         value = "true"
       }
 
+      env {
+        name  = "PUBLIC_BASE_URL"
+        value = "https://jadhagamlab.com"
+      }
+
       # Inject Secret from Secret Manager as Env Var
       env {
         name = "LLM_API_KEY"
